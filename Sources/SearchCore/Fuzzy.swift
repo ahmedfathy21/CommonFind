@@ -1,5 +1,43 @@
 import Foundation
 
+// Build the keys once during indexing. "Visual Studio Code" yields
+// "vsc" and "vscode", so progressively typing VS → VSC → VSCo works.
+struct Abbreviations: Hashable, Sendable {
+    private let initials: String
+    private let expanded: String
+
+    init(_ name: String) {
+        var starts: [String.Index] = []
+        var previous: Character?
+        var end = name.startIndex
+        for i in name.indices {
+            let c = name[i]
+            if c.isLetter || c.isNumber {
+                if previous == nil || (previous?.isLowercase == true && c.isUppercase) {
+                    starts.append(i)
+                }
+                previous = c
+                end = name.index(after: i)
+            } else {
+                previous = nil
+            }
+        }
+        guard starts.count >= 2, let last = starts.last else {
+            initials = ""
+            expanded = ""
+            return
+        }
+        let prefix = String(starts.dropLast().map { name[$0] })
+        initials = Entry.fold(prefix + String(name[last]))
+        expanded = Entry.fold(prefix + name[last..<end])
+    }
+
+    func matches(_ word: String) -> Bool {
+        guard !initials.isEmpty, word.count >= 2 else { return false }
+        return initials.hasPrefix(word) || expanded.hasPrefix(word)
+    }
+}
+
 struct Term {
     let text: String
     private let letters: [Character]

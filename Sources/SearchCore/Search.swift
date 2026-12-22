@@ -10,6 +10,7 @@ public struct Entry: Identifiable, Hashable, Sendable {
     public let parent: String
     private let title: String
     private let path: String
+    private let abbreviations: Abbreviations
     public var id: String { url?.path ?? "clipboard" }
 
     public init(url: URL, kind: Kind) {
@@ -18,6 +19,8 @@ public struct Entry: Identifiable, Hashable, Sendable {
         name = (kind == .app ? url.deletingPathExtension() : url).lastPathComponent
         parent = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
         title = Self.fold(name)
+        let stem = kind == .file ? url.deletingPathExtension().lastPathComponent : name
+        abbreviations = Abbreviations(stem)
         path = Self.fold(parent)
     }
 
@@ -27,6 +30,7 @@ public struct Entry: Identifiable, Hashable, Sendable {
         name = clipboard
         parent = "Current clipboard · Return to copy"
         title = Self.fold(name)
+        abbreviations = Abbreviations("")
         path = ""
     }
 
@@ -37,11 +41,14 @@ public struct Entry: Identifiable, Hashable, Sendable {
     func score(_ query: String, words: [Term]) -> Int? {
         if title == query { return 0 }
         if title.hasPrefix(query) { return 1 }
-        if title.contains(query) { return 2 }
-        var rank = 3
+        if title.contains(query) { return 3 }
+        var rank = 2
+        var usedInitials = false
         for term in words where !title.contains(term.text) {
             let word = term.text
-            if path.contains(word) || word.contains("/") && (path + "/" + title).contains(word) {
+            if abbreviations.matches(word) {
+                usedInitials = true
+            } else if path.contains(word) || word.contains("/") && (path + "/" + title).contains(word) {
                 rank = max(rank, 4)
             } else if kind != .clipboard, let fuzzy = term.fuzzyRank(in: title) {
                 rank = max(rank, fuzzy)
@@ -49,7 +56,7 @@ public struct Entry: Identifiable, Hashable, Sendable {
                 return nil
             }
         }
-        return rank
+        return usedInitials ? rank : max(3, rank)
     }
 }
 

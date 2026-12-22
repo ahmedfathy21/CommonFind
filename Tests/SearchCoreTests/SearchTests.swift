@@ -22,6 +22,26 @@ import SearchCore
         precondition(Search.matches("report missing", in: [entry]).isEmpty)
     }
 
+    func testInitials() {
+        let code = Entry(url: URL(fileURLWithPath: "/Applications/Visual Studio Code.app"), kind: .app)
+        let other = Entry(url: URL(fileURLWithPath: "/work/Video Settings"), kind: .folder)
+        let noise = Entry(url: URL(fileURLWithPath: "/work/devs.txt"), kind: .file)
+        for query in ["VS", "vs", "Vs C", "vs co", " VS  Code ", "VSC", "vsco", "vscod", "vscode"] {
+            checkEqual(Search.matches(query, in: [noise, code], limit: 1), [code])
+        }
+        checkEqual(Search.matches("vs code", in: [other, code]), [code])
+        checkEqual(Search.matches("vs", in: [other]), [other])
+        let exact = Entry(url: URL(fileURLWithPath: "/work/VS"), kind: .folder)
+        checkEqual(Search.matches("vs", in: [code, exact, noise]), [exact, code, noise])
+        for name in ["Monthly-Budget.pdf", "Monthly_Budget.xlsx", "MonthlyBudget.txt"] {
+            let file = Entry(url: URL(fileURLWithPath: "/work/" + name), kind: .file)
+            checkEqual(Search.matches("mb", in: [file]), [file])
+        }
+        precondition(Search.matches("vs", in: [Entry(clipboard: "Visual Studio")]).isEmpty)
+        precondition(Search.matches("vs", in: [Entry(url: URL(fileURLWithPath: "/work/Very.s"), kind: .file)]).isEmpty)
+        print("Passed initials, mixed queries, compact names and ranking.")
+    }
+
     func testFuzzy() {
         func file(_ name: String) -> Entry {
             Entry(url: URL(fileURLWithPath: "/work/Café/" + name), kind: .file)
@@ -99,6 +119,7 @@ extension SearchTests {
         let tests = SearchTests()
         tests.testMixedRanking()
         tests.testNestedPaths()
+        tests.testInitials()
         tests.testFuzzy()
         try tests.testScan()
         try await testLiveUpdates()

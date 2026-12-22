@@ -4,9 +4,9 @@ CommonFind is a local macOS search app with a file manager layout. Search applic
 
 ## Download
 
-[Download CommonFind v0.4.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.4.0/CommonFind-0.4.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.4.1 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.4.1/CommonFind-0.4.1-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
-Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This first release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
+Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
 1. Unzip the download and move CommonFind.app to Applications.
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
@@ -44,14 +44,14 @@ CommonFind watches the Applications folders and added folders with macOS FSEvent
 
 ## Fuzzy search and previews
 
-Try `reprot` for Report.pdf, `qbr` for Quarterly Budget Review, or `cafe reprot` for a report in a Café folder. Literal matches rank first. For names, terms of 3–48 characters also match initials and nearby letters in order. Starting at four characters, a term can have a missing, extra, substituted or transposed letter at a word prefix. Clipboard text, parent paths and terms containing a slash use literal matching.
+Try `reprot` for Report.pdf, `qbr` for Quarterly Budget Review, or `cafe reprot` for a report in a Café folder. Exact names and prefixes rank first. Two or more leading initials match names, so `VS`, `VS Code`, and `VSCode` all find Visual Studio Code. Word boundaries include spaces, punctuation and lowercase-to-uppercase transitions. File extensions are excluded from initials. Terms of 3–48 characters can also match nearby letters in order. Starting at four characters, a term can have a missing, extra, substituted or transposed letter at a word prefix. Clipboard text, parent paths and terms containing a slash use literal matching.
 
 Press **⌘Y**, click the preview button beside the search field, or right-click a result and choose **Preview**. Use ↑ and ↓ to change the preview while the search field has focus. Files use macOS Quick Look, so available formats depend on the installed preview providers. Folders and apps show an icon and path. The clipboard row shows its text when enabled. Press Escape to hide the pane. The pane starts closed each time you open the search window.
 
 ## First search
 
 1. CommonFind scans /Applications and /System/Applications on launch. Choose **Add folder…** to include a project or your Downloads folder. Start with a small folder while trying the app.
-2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Exact names come first, followed by prefixes, substrings, and multiword or path matches. Results are capped at 200 while searching.
+2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Exact names come first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
 3. Double-click a folder to browse it. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
 4. Right-click an added location in Places to remove it from search. This leaves files untouched. A folder inside another indexed location stays searchable through that parent.
 
