@@ -25,10 +25,9 @@ public final class FolderWatch {
         let created = withExtendedLifetime(handler) {
             FSEventStreamCreate(nil, { _, info, count, _, flags, _ in
                 guard let info else { return }
-                // Content-only writes don't change a filename index. Include dropped
-                // events and root changes so a rescan can recover the whole tree.
+                // Content edits, dropped events and root changes all invalidate the snapshot.
                 let mask = UInt32(kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved |
-                    kFSEventStreamEventFlagItemRenamed | kFSEventStreamEventFlagMustScanSubDirs |
+                    kFSEventStreamEventFlagItemModified | kFSEventStreamEventFlagItemRenamed | kFSEventStreamEventFlagMustScanSubDirs |
                     kFSEventStreamEventFlagRootChanged | kFSEventStreamEventFlagMount |
                     kFSEventStreamEventFlagUnmount | kFSEventStreamEventFlagItemChangeOwner)
                 guard (0..<count).contains(where: { flags[$0] & mask != 0 }) else { return }

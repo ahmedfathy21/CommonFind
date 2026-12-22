@@ -17,6 +17,72 @@ final class Model: ObservableObject {
     @Published var skipped = 0
     @Published var browseErrors = 0
     @Published var count = 0
+    @Published var home = true
+    @Published var reading = false
+    @Published var textCount = 0
+    @Published var limited = false
+    @Published var searchContents = !UserDefaults.standard.bool(forKey: "namesOnly") {
+        didSet {
+            UserDefaults.standard.set(!searchContents, forKey: "namesOnly")
+            rebuildText()
+            update()
+        }
+    }
+    @Published private(set) var speech = UserDefaults.standard.bool(forKey: "localSpeech")
+    @Published var speechError: String?
+    private var fullText = ContentIndex(speech: UserDefaults.standard.bool(forKey: "localSpeech"))
+
+    func toggleSpeech() {
+        Task {
+            if !speech, let error = await Recording.enable() {
+                speechError = error
+                return
+            }
+            speech.toggle()
+            UserDefaults.standard.set(speech, forKey: "localSpeech")
+            fullText = ContentIndex(speech: speech)
+            rebuildText()
+            update()
+        }
+    }
+
+    private var textTask: Task<Void, Never>?
+    private var recent: [Entry] = []
+
+    private func rebuildText() {
+        textTask?.cancel()
+        reading = false
+        limited = false
+        guard searchContents, !roots.isEmpty else {
+            fullText = ContentIndex(speech: speech)
+            textCount = 0
+            return
+        }
+        let files = roots.flatMap { snapshots[$0]?.entries ?? [] }
+        let store = fullText
+        reading = true
+        textTask = Task(priority: .utility) {
+            await store.rebuild(files) { [weak self] count, limited in
+                await self?.report(count, limited)
+            }
+            if !Task.isCancelled { reading = false }
+        }
+    }
+
+    private func report(_ count: Int, _ capped: Bool) {
+        guard !Task.isCancelled else { return }
+        textCount = count
+        limited = capped
+        if searching { update(preserve: true) }
+    }
+
+    func showHome() {
+        home = true
+        location = nil
+        query = ""
+        loadFolder()
+    }
+
     private var index: [Entry] = []
     private var contents: [Entry] = []
     private var scanTask: Task<Void, Never>?
@@ -72,7 +138,17 @@ final class Model: ObservableObject {
                 let parts = (Self.apps + roots).compactMap { snapshots[$0] }
                 let result = await Task.detached { Scan.combine(parts) }.value
                 guard !Task.isCancelled else { return }
+                let folders = roots.compactMap { snapshots[$0] }
+                let newest = await Task.detached {
+                    var seen = Set<String>()
+                    return folders.flatMap(\.entries).filter { $0.kind == .file && seen.insert($0.id).inserted }.sorted {
+                        ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast)
+                    }.prefix(12)
+                }.value
+                guard !Task.isCancelled else { return }
+                recent = Array(newest)
                 index = result.entries
+                rebuildText()
                 count = index.count
                 skipped = result.skipped
                 if location != nil { loadFolder(live: true) }
@@ -89,6 +165,7 @@ final class Model: ObservableObject {
     }
 
     func visit(_ url: URL?) {
+        home = false
         location = url
         query = ""
         loadFolder()
@@ -114,7 +191,7 @@ final class Model: ObservableObject {
     func update(preserve: Bool = false) {
         searchTask?.cancel()
         if !searching {
-            show(location == nil ? index : contents, preserve: preserve)
+            show(home ? recent : (location == nil ? index : contents), preserve: preserve)
             return
         }
         let text = query
@@ -127,9 +204,11 @@ final class Model: ObservableObject {
             if clipboard, let value = NSPasteboard.general.string(forType: .string), !value.isEmpty {
                 extra = [Entry(clipboard: value)]
             }
+            let content = searchContents ? await fullText.hits(text) : [:]
+            guard !Task.isCancelled else { return }
             let candidates = extra
             let worker = Task.detached(priority: .userInitiated) {
-                Search.matches(text, in: candidates.isEmpty ? snapshot : candidates + snapshot)
+                Search.matches(text, in: candidates.isEmpty ? snapshot : candidates + snapshot, content: content)
             }
             let hits = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             if !Task.isCancelled { show(hits, preserve: preserve) }
@@ -156,6 +235,11 @@ final class Model: ObservableObject {
 
     func remove(_ url: URL) {
         roots.removeAll { $0 == url }
+        textTask?.cancel()
+        fullText = ContentIndex(speech: speech)
+        textCount = 0
+        reading = false
+        recent = []
         index = []
         count = 0
         visit(nil)

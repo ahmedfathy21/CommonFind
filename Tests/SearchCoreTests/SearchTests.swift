@@ -123,6 +123,8 @@ extension SearchTests {
         tests.testFuzzy()
         try tests.testScan()
         try await testLiveUpdates()
+        try await testContents()
+        try await testDocuments()
         print("Passed mixed ranking, nested path and filesystem tests.")
     }
 }

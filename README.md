@@ -1,16 +1,23 @@
 # CommonFind
 
-CommonFind is a local macOS search app with a file manager layout. Search applications, folders, files and optional clipboard text together. Each row shows its type and location. The index is built directly from the filesystem without Spotlight.
+CommonFind is a local macOS launcher. Search applications, folders, filenames, words inside files and optional clipboard text in one list. The index is built directly from the filesystem without Spotlight.
+
+<p>
+  <img src="docs/launcher.png" width="49%" alt="CommonFind launcher with sample recent files">
+  <img src="docs/content-search.png" width="49%" alt="Search results showing matching excerpts from sample documents">
+</p>
 
 ## Download
 
-[Download CommonFind v0.4.1 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.4.1/CommonFind-0.4.1-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.5.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.5.0/CommonFind-0.5.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
-1. Unzip the download and move CommonFind.app to Applications.
+1. If upgrading, quit CommonFind from the menu bar. Unzip the download and move CommonFind.app to Applications, replacing the previous version.
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
-3. Click **Add folder…** to include your own files. Use **⌘Y** to preview a selected file.
+3. Click **Add folder** to include your own files. Use **⌘Y** to preview a selected file.
+
+**Upgrading from an earlier release?** Content search starts automatically for previously added folders. Use the sliders menu to turn off **Search file contents** or remove a folder. Spoken-word search is optional and starts off.
 
 ## Build and run
 
@@ -40,7 +47,21 @@ To use ⌘Space, first free that combination in macOS keyboard shortcut settings
 
 ## Live updates
 
-CommonFind watches the Applications folders and added folders with macOS FSEvents. It batches changes, rescans each affected search root in the background and updates active results. The previous index stays available during scans. Large folders can take longer. Content-only edits require no reindexing. If a watcher fails to start, the app checks every 30 seconds. If you move an added root itself, add its new path.
+CommonFind watches the Applications folders and added folders with macOS FSEvents. It batches changes, rescans each affected search root in the background and updates active results. The previous index stays available during scans. Large folders can take longer. Content changes trigger a rescan. CommonFind reuses extracted text for files with unchanged size and modification time. If a watcher fails to start, the app checks every 30 seconds. If you move an added root itself, add its new path.
+
+## Search inside files
+
+Choose **Add folder** on the home screen. Content search is enabled by default for folders you choose, including previously added folders. Search while indexing or wait for the “with text” counter to settle. A **Contents** result shows an excerpt. All query words must match within the text, in any order, and can be word prefixes. Filename matching still supports typos. The home screen shows up to 12 recently modified files. Click **View all** to browse everything.
+
+| Local source | Searchable information |
+| --- | --- |
+| Documents | Text, Markdown, RTF, CSV, HTML, JSON, common code files, PDF, DOCX, XLSX, PPTX, ODT, ODS and ODP |
+| Mail, chat and contacts | Local EML and EMLX messages, basic MBOX text, exported chat logs, VCF, CSV and calendar files. Common text MIME parts support base64 and quoted-printable. No direct access to accounts or app databases. |
+| Pictures and scans | On-device text recognition in common images and the first five PDF pages when they lack text |
+| Audio and video | Readable media tags and matching .srt, .vtt or .txt files beside the recording with the same base name. MOV, MP4 and M4V also sample three frames for visible text. |
+| Speech | Optional on-device recognition in the current system language. Open the sliders menu and enable spoken-word search. Requires the packaged app, macOS permission and a supported on-device recognizer. No microphone input or server fallback. Long recordings or unsupported formats may have partial or missing transcripts. |
+
+Use the sliders menu to switch off **Search file contents** and clear the in-memory content index. Extracted text can contain sensitive data and appears in result excerpts. CommonFind builds a temporary SQLite FTS5 index at launch. It indexes up to 256 KiB of text per file and about 64 MiB of extracted text in total. Documents and images over 64 MiB are skipped, PDF reading stops at 150 pages, and Office XML extraction stops at 1 MiB. Some encoded messages, attachments and password-protected documents are not searchable. Files remain discoverable by name.
 
 ## Fuzzy search and previews
 
@@ -53,7 +74,7 @@ Press **⌘Y**, click the preview button beside the search field, or right-click
 1. CommonFind scans /Applications and /System/Applications on launch. Choose **Add folder…** to include a project or your Downloads folder. Start with a small folder while trying the app.
 2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Exact names come first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
 3. Double-click a folder to browse it. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
-4. Right-click an added location in Places to remove it from search. This leaves files untouched. A folder inside another indexed location stays searchable through that parent.
+4. Open the sliders menu beside the search box, select the folder and choose **Remove from search**. This leaves files untouched. A folder inside another indexed location stays searchable through that parent.
 
 | Shortcut | Action |
 | --- | --- |
@@ -69,7 +90,7 @@ Press **⌘Y**, click the preview button beside the search field, or right-click
 
 ## Privacy and limitations
 
-The app saves selected folder paths and the shortcut choice in local preferences. The index lives in memory. It skips hidden items and package interiors and does not search document contents or design layers. Large trees can take time and memory. Access depends on macOS permissions.
+The app saves selected folder paths and the shortcut choice in local preferences. The index lives in memory. It skips hidden items and package interiors and does not parse design layers. Large trees can take time and memory. Access depends on macOS permissions.
 
 Clipboard text is off at launch. When enabled with an active query, the app reads current text and checks for changes once a second. Matching text may appear on screen, including sensitive material. Turn it off before copying secrets. There is no clipboard history, network service or telemetry.
 

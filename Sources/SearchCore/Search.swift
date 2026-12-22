@@ -8,12 +8,17 @@ public struct Entry: Identifiable, Hashable, Sendable {
     public let kind: Kind
     public let name: String
     public let parent: String
+    public let modified: Date?
+    let size: Int?
+    public internal(set) var excerpt: String?
     private let title: String
     private let path: String
     private let abbreviations: Abbreviations
     public var id: String { url?.path ?? "clipboard" }
 
-    public init(url: URL, kind: Kind) {
+    public init(url: URL, kind: Kind, modified: Date? = nil, size: Int? = nil) {
+        self.modified = modified
+        self.size = size
         self.url = url
         self.kind = kind
         name = (kind == .app ? url.deletingPathExtension() : url).lastPathComponent
@@ -25,6 +30,8 @@ public struct Entry: Identifiable, Hashable, Sendable {
     }
 
     public init(clipboard: String) {
+        modified = nil
+        size = nil
         url = nil
         kind = .clipboard
         name = clipboard
@@ -61,16 +68,29 @@ public struct Entry: Identifiable, Hashable, Sendable {
 }
 
 public enum Search {
-    public static func matches(_ query: String, in entries: [Entry], limit: Int = 200) -> [Entry] {
+    public static func matches(_ query: String, in entries: [Entry], limit: Int = 200, content: [String: String] = [:]) -> [Entry] {
         let key = Entry.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !key.isEmpty, limit > 0 else { return [] }
         let words = key.split(whereSeparator: { $0.isWhitespace }).map(Term.init)
-        var buckets = Array(repeating: [Entry](), count: 16)
+        var buckets = Array(repeating: [Entry](), count: 17)
         for entry in entries {
             if Task.isCancelled { return [] }
-            if let rank = entry.score(key, words: words), buckets[rank].count < limit {
-                buckets[rank].append(entry)
+            let nameRank = entry.score(key, words: words)
+            var hit = entry
+            if !content.isEmpty && entry.kind == .file {
+                hit.excerpt = content[entry.id]
+                if hit.excerpt == nil, let url = entry.url, Extract.media.contains(url.pathExtension.lowercased()) {
+                    for ext in ["vtt","srt","txt"] {
+                        if let caption = content[url.deletingPathExtension().appendingPathExtension(ext).path] {
+                            hit.excerpt = "Transcript · " + caption
+                            break
+                        }
+                    }
+                }
             }
+            guard nameRank != nil || hit.excerpt != nil else { continue }
+            let rank = min(nameRank.map { $0 >= 4 ? $0 + 1 : $0 } ?? 16, hit.excerpt == nil ? 16 : 4)
+            if buckets[rank].count < limit { buckets[rank].append(hit) }
         }
         return Array(buckets.joined().prefix(limit))
     }
@@ -85,7 +105,7 @@ public struct Scan: Sendable {
         let fm = FileManager.default
         var result = Scan()
         var seen = Set<String>()
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey]
         var options: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles, .skipsPackageDescendants]
         if !recursive { options.insert(.skipsSubdirectoryDescendants) }
         for root in roots {
@@ -111,7 +131,7 @@ public struct Scan: Sendable {
                         kind = info.isPackage == true ? .file : .folder
                     }
                 } else { kind = .file }
-                result.entries.append(Entry(url: url, kind: kind))
+                result.entries.append(Entry(url: url, kind: kind, modified: info.contentModificationDate, size: info.fileSize))
             }
         }
         result.entries.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

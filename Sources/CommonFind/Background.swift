@@ -60,17 +60,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func showSearch() {
-        model.query = ""
+        model.showHome()
         if searchWindow == nil {
             let content = Explorer(model: model, shortcut: shortcut)
                 .environmentObject(login)
-                .frame(minWidth: 720, minHeight: 440)
+                .frame(minWidth: 620, minHeight: 490)
             let window = NSWindow(contentViewController: NSHostingController(rootView: content))
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.backgroundColor = .clear
+            window.isOpaque = false
             window.title = "CommonFind"
-            window.setContentSize(NSSize(width: 960, height: 620))
+            window.setContentSize(NSSize(width: 740, height: 600))
             window.center()
-            window.setFrameAutosaveName("CommonFind Search")
+            window.setFrameAutosaveName("CommonFind Launcher")
             window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.isReleasedWhenClosed = false
             window.delegate = self
