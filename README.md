@@ -9,7 +9,7 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.5.1 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.5.1/CommonFind-0.5.1-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.6.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.6.0/CommonFind-0.6.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
@@ -17,7 +17,7 @@ Requires macOS 14 or later. The universal app includes Apple silicon and Intel b
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
 3. Click **Add folder** to include your own files. Use **⌘Y** to preview a selected file.
 
-**Upgrading from an earlier release?** Content search starts automatically for previously added folders. Use the sliders menu to turn off **Search file contents** or remove a folder. Spoken-word search is optional and starts off.
+**Upgrading to 0.6.0?** CommonFind now saves its index on disk, including extracted text from previously added folders when content search is enabled. The database is restricted to your macOS account and has no separate encryption. To keep only names and metadata, turn off **Search file contents** in the sliders menu. [Read about storage and clearing the index](#privacy-and-limitations).
 
 ## Build and run
 
@@ -47,7 +47,11 @@ To use ⌘Space, first free that combination in macOS keyboard shortcut settings
 
 ## Live updates
 
-CommonFind watches the Applications folders and added folders with macOS FSEvents. It batches changes, rescans each affected search root in the background and updates active results. The previous index stays available during scans. Large folders can take longer. Content changes trigger a rescan. CommonFind reuses extracted text for files with unchanged size and modification time. If a watcher fails to start, the app checks every 30 seconds. If you move an added root itself, add its new path.
+CommonFind builds and saves a local catalog the first time you launch the packaged app. Later launches load it and ask macOS FSEvents for changes since each folder’s last saved checkpoint. CommonFind commits each batch and its checkpoint together. Unfinished extraction jobs resume after launch.
+
+Ordinary edits, additions, deletions and renames update just the changed paths. Moving in a directory indexes its contents. Adding another search folder keeps the existing folders. A manual refresh (⌘R), lost event history, a replaced root or inaccessible folders can require a recovery scan. When a watcher cannot start, CommonFind checks the affected folder every 30 seconds. If you move an added root itself, add its new location.
+
+Test executables and unbundled development runs also default to memory so they do not alter the installed app’s index.
 
 ## Search inside files
 
@@ -61,7 +65,7 @@ Choose **Add folder** on the home screen. Content search is enabled by default f
 | Audio and video | Readable media tags and matching .srt, .vtt or .txt files beside the recording with the same base name. MOV, MP4 and M4V also sample three frames for visible text. |
 | Speech | Optional on-device recognition in the current system language. Open the sliders menu and enable spoken-word search. Requires the packaged app, macOS permission and a supported on-device recognizer. No microphone input or server fallback. Long recordings or unsupported formats may have partial or missing transcripts. |
 
-Use the sliders menu to switch off **Search file contents** and clear the in-memory content index. Extracted text can contain sensitive data and appears in result excerpts. CommonFind builds a temporary SQLite FTS5 index at launch. It indexes up to 256 KiB of text per file and about 64 MiB of extracted text in total. Documents and images over 64 MiB are skipped, PDF reading stops at 150 pages, and Office XML extraction stops at 1 MiB. Some encoded messages, attachments and password-protected documents are not searchable. Files remain discoverable by name.
+Use the sliders menu to switch off **Search file contents** and clear indexed text while keeping filenames searchable. Extracted text can contain sensitive data and appears in result excerpts. CommonFind uses SQLite FTS5 for text search. It indexes up to 256 KiB of text per file and about 64 MiB of extracted text in total. Documents and images over 64 MiB are skipped, PDF reading stops at 150 pages, and Office XML extraction stops at 1 MiB. Some encoded messages, attachments and password-protected documents are not searchable. Files remain discoverable by name.
 
 ## Fuzzy search and previews
 
@@ -89,11 +93,11 @@ The first result is selected automatically. Use ↑ and ↓ while typing to move
 | ⌘Return | Reveal the highlighted item in Finder |
 | ⌘Y | Toggle the preview pane |
 | Escape | Hide preview, then clear search, then close the window |
-| ⌘R | Force a full rebuild |
+| ⌘R | Rescan folders and reuse unchanged text |
 
 ## Privacy and limitations
 
-The app saves selected folder paths and the shortcut choice in local preferences. The index lives in memory. It skips hidden items and package interiors and does not parse design layers. Large trees can take time and memory. Access depends on macOS permissions.
+The app saves selected folder paths and the shortcut choice in local preferences. The packaged 0.6.0 app stores filenames, paths, metadata, event checkpoints and enabled text extractions in `~/Library/Application Support/CommonFind/.index/catalog-v1.sqlite`. The directory and database are restricted to the current user. The app does not encrypt the database separately. Local backups may include it. Clipboard text is never stored in this index. Remove a folder through the sliders menu to drop its entries, except where another selected folder still covers them. To reset the entire cache, quit CommonFind and delete only its `.index` directory. A fresh scan runs on next launch. It skips hidden items and package interiors and does not parse design layers. Large trees can take time and memory. Access depends on macOS permissions.
 
 Clipboard text is off at launch. When enabled with an active query, the app reads current text and checks for changes once a second. Matching text may appear on screen, including sensitive material. Turn it off before copying secrets. There is no clipboard history, network service or telemetry.
 

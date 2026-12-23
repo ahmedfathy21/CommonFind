@@ -43,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         shortcut.summon = { [weak self] in self?.toggleSearch() }
-        model.refresh()
+        model.refresh(force: false)
         // Only explicit installation requests opt in. Respect later changes in macOS.
         if CommandLine.arguments.contains("--enable-login") {
             login.setEnabled(true)

@@ -92,7 +92,7 @@ extension SearchTests {
         try fm.createDirectory(at: nested, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
         var names = [String]()
-        let watch = FolderWatch(root) {
+        let watch = FolderWatch(root) { _ in
             names = Scan.combine([Scan.read([root]), Scan.read([nested])]).entries.map(\.name)
         }
         precondition(watch != nil)
@@ -116,6 +116,9 @@ extension SearchTests {
     }
 
     static func main() async throws {
+        setbuf(stdout, nil)
+        try await testPersistence()
+        if CommandLine.arguments.contains("--persistence-only") { return }
         let tests = SearchTests()
         tests.testMixedRanking()
         tests.testNestedPaths()

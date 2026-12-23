@@ -29,13 +29,22 @@ final class Model: ObservableObject {
     @Published var searchContents = !UserDefaults.standard.bool(forKey: "namesOnly") {
         didSet {
             UserDefaults.standard.set(!searchContents, forKey: "namesOnly")
-            rebuildText()
-            update()
+            configureText()
         }
     }
     @Published private(set) var speech = UserDefaults.standard.bool(forKey: "localSpeech")
     @Published var speechError: String?
-    private var fullText = ContentIndex(speech: UserDefaults.standard.bool(forKey: "localSpeech"))
+    @Published var storageError: String?
+    private var fullText: ContentIndex
+    private static var cacheURL: URL? {
+        guard Bundle.main.bundleIdentifier == "org.commonfind.desktop" else { return nil }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("CommonFind/.index/catalog-v1.sqlite")
+    }
+
+    init() {
+        fullText = ContentIndex(databaseURL: Self.cacheURL)
+    }
 
     func toggleSpeech() {
         Task {
@@ -45,32 +54,49 @@ final class Model: ObservableObject {
             }
             speech.toggle()
             UserDefaults.standard.set(speech, forKey: "localSpeech")
-            fullText = ContentIndex(speech: speech)
-            rebuildText()
-            update()
+            configureText()
         }
     }
 
     private var textTask: Task<Void, Never>?
     private var recent: [Entry] = []
 
-    private func rebuildText() {
+    private func configureText() {
         textTask?.cancel()
-        reading = false
-        limited = false
-        guard searchContents, !roots.isEmpty else {
-            fullText = ContentIndex(speech: speech)
-            textCount = 0
-            return
-        }
-        let files = roots.flatMap { snapshots[$0]?.entries ?? [] }
         let store = fullText
+        textCount = 0
         reading = true
+        update()
         textTask = Task(priority: .utility) {
-            await store.rebuild(files) { [weak self] count, limited in
+            do {
+                try await store.configure(contents: searchContents, speech: speech)
+                guard !Task.isCancelled else { return }
+                textTask = nil
+                drainText()
+            } catch {
+                reading = false
+                storageError = "Could not update the saved content index. Refresh to retry."
+            }
+        }
+    }
+
+    private var pendingDrain = false
+    private func drainText() {
+        // Keep long OCR and speech tasks running when a different file changes.
+        if textTask != nil { pendingDrain = true; return }
+        pendingDrain = false
+        reading = searchContents && !roots.isEmpty
+        limited = false
+        guard reading else { textCount = 0; return }
+        let store = fullText
+        textTask = Task(priority: .utility) {
+            await store.extractPending { [weak self] count, limited in
                 await self?.report(count, limited)
             }
-            if !Task.isCancelled { reading = false }
+            guard !Task.isCancelled else { return }
+            textTask = nil
+            reading = false
+            if pendingDrain { drainText() }
         }
     }
 
@@ -98,70 +124,104 @@ final class Model: ObservableObject {
 
     @Published var watchFailed = false
     private var watches: [FolderWatch] = []
-    private var snapshots: [URL: Scan] = [:]
-    private var pending = Set<URL>()
+    private var pending: [URL: Changes] = [:]
     private var fallback: Task<Void, Never>?
 
-    func refresh() {
+    func refresh(force: Bool = true) {
         scanTask?.cancel()
-        scanTask = nil
+        textTask?.cancel()
+        textTask = nil
         fallback?.cancel()
-        let sources = Set(Self.apps + roots)
-        snapshots = snapshots.filter { sources.contains($0.key) }
-        watches = sources.compactMap { root in
-            FolderWatch(root) { [weak self] in self?.enqueue([root]) }
-        }
-        watchFailed = watches.count != sources.count
-        if watchFailed {
-            fallback = Task { [weak self] in
-                while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    self?.enqueue(sources)
-                }
-            }
-        }
-        pending = []
-        enqueue(sources)
-        loadFolder(live: true)
-    }
-
-    // Changes during a scan are queued for the next pass, never cancelling
-    // the running scan. A busy folder cannot starve the initial index.
-    private func enqueue(_ sources: Set<URL>) {
-        pending.formUnion(sources.intersection(Self.apps + roots))
-        guard scanTask == nil else { return }
+        pending = [:]
+        watches = []
         indexing = true
         scanTask = Task {
-            while !pending.isEmpty {
-                let batch = pending
-                pending.removeAll()
-                for root in batch {
-                    let scan = await Self.scan([root], recursive: true)
-                    guard !Task.isCancelled else { return }
-                    snapshots[root] = scan
+            do {
+                let restored = try await fullText.start(apps: Self.apps, folders: roots,
+                    contents: searchContents, speech: speech, force: force)
+                guard !Task.isCancelled else { return }
+                if CommandLine.arguments.contains("--index-status") {
+                    print("CommonFind catalog: \(restored.entries.count) entries, \(await fullText.scans) root scans")
+                    fflush(stdout)
                 }
-                let parts = (Self.apps + roots).compactMap { snapshots[$0] }
-                let result = await Task.detached { Scan.combine(parts) }.value
-                guard !Task.isCancelled else { return }
-                let folders = roots.compactMap { snapshots[$0] }
-                let newest = await Task.detached {
-                    var seen = Set<String>()
-                    return folders.flatMap(\.entries).filter { $0.kind == .file && seen.insert($0.id).inserted }.sorted {
-                        ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast)
-                    }.prefix(12)
-                }.value
-                guard !Task.isCancelled else { return }
-                recent = Array(newest)
-                index = result.entries
-                rebuildText()
-                count = index.count
-                skipped = result.skipped
-                if location != nil { loadFolder(live: true) }
-                update(preserve: true)
+                accept(restored)
+                var unwatched = [URL]()
+                for (root, cursor) in restored.cursors {
+                    if let watch = FolderWatch(root, since: cursor, changed: { [weak self = self] changes in
+                        self?.enqueue(root, changes)
+                    }) {
+                        watches.append(watch)
+                    } else { unwatched.append(root) }
+                }
+                watchFailed = !unwatched.isEmpty
+                if watchFailed {
+                    fallback = Task { [weak self = self] in
+                        while !Task.isCancelled {
+                            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                            var changes = Changes()
+                            changes.rescan = true
+                            for root in unwatched { self?.enqueue(root, changes) }
+                        }
+                    }
+                }
+                scanTask = nil
+                indexing = false
+                if !pending.isEmpty { processChanges() }
+            } catch {
+                if !Task.isCancelled { recover() }
             }
-            indexing = false
-            scanTask = nil
         }
+    }
+
+    private func recover() {
+        scanTask = nil
+        indexing = false
+        if storageError == nil {
+            storageError = "Saved index unavailable. Using memory for this session."
+            fullText = ContentIndex()
+            refresh()
+        } else {
+            storageError = "Index update failed. Refresh to retry."
+        }
+    }
+
+    private func enqueue(_ root: URL, _ changes: Changes) {
+        pending[root, default: Changes()].merge(changes)
+        if scanTask == nil { processChanges() }
+    }
+
+    private func processChanges() {
+        indexing = true
+        scanTask = Task {
+            do {
+                while let (root, batch) = pending.first {
+                    pending[root] = nil
+                    let result = try await fullText.apply(batch, root: root)
+                    guard !Task.isCancelled else { return }
+                    let affectsFolder = location.map { folder in
+                        batch.rescan || batch.paths.contains { path in
+                            (path as NSString).deletingLastPathComponent == folder.path ||
+                                path == folder.path || folder.path.hasPrefix(path + "/")
+                        }
+                    } ?? false
+                    accept(result, refreshFolder: affectsFolder)
+                }
+                indexing = false
+                scanTask = nil
+            } catch {
+                if !Task.isCancelled { recover() }
+            }
+        }
+    }
+
+    private func accept(_ result: CatalogSnapshot, refreshFolder: Bool = true) {
+        index = result.entries
+        recent = result.recent
+        count = index.count
+        skipped = result.skipped
+        if refreshFolder && location != nil { loadFolder(live: true) }
+        update(preserve: true)
+        drainText()
     }
 
     nonisolated static func scan(_ urls: [URL], recursive: Bool) async -> Scan {
@@ -254,7 +314,6 @@ final class Model: ObservableObject {
     func remove(_ url: URL) {
         roots.removeAll { $0 == url }
         textTask?.cancel()
-        fullText = ContentIndex(speech: speech)
         textCount = 0
         reading = false
         recent = []
@@ -266,7 +325,7 @@ final class Model: ObservableObject {
 
     private func save() {
         UserDefaults.standard.set(roots.map(\.path), forKey: "folders")
-        refresh()
+        refresh(force: false)
     }
 
     func move(_ offset: Int) {

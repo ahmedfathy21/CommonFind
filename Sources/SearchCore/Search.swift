@@ -101,6 +101,16 @@ public struct Scan: Sendable {
     public var skipped = 0
     public init() {}
 
+    static func inspect(_ url: URL) -> Entry? {
+        guard let info = try? url.resourceValues(forKeys: [.isHiddenKey, .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .contentModificationDateKey, .fileSizeKey]),
+              info.isHidden != true else { return nil }
+        let dir = info.isDirectory == true && info.isSymbolicLink != true
+        let kind: Entry.Kind = dir && url.pathExtension.lowercased() == "app" ? .app :
+            (dir && info.isPackage != true ? .folder : .file)
+        return Entry(url: URL(fileURLWithPath: url.path, isDirectory: dir), kind: kind,
+                     modified: info.contentModificationDate, size: info.fileSize)
+    }
+
     public static func read(_ roots: [URL], recursive: Bool = true) -> Scan {
         let fm = FileManager.default
         var result = Scan()

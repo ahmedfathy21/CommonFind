@@ -155,9 +155,9 @@ struct Explorer: View {
             }
             Text("\(model.count) items" + (model.searchContents ? "  ·  \(model.textCount) with text" : "  ·  Names only"))
                 .font(.callout.monospacedDigit()).lineLimit(1)
-            if model.limited || model.skipped + model.browseErrors > 0 || model.watchFailed {
+            if model.storageError != nil || model.limited || model.skipped + model.browseErrors > 0 || model.watchFailed {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .help(model.limited ? "Content index limited. Narrow your search folders." : "Some paths could not be read or watched.")
+                    .help(model.storageError ?? (model.limited ? "Content index limited. Narrow your search folders." : "Some paths could not be read or watched."))
             }
             Divider().frame(height: 18)
             SettingsLink { Image(systemName: "gearshape") }.help("CommonFind settings · " + shortcut.label)
