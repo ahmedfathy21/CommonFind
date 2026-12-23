@@ -34,6 +34,26 @@ final class Model: ObservableObject {
     }
     @Published private(set) var speech = UserDefaults.standard.bool(forKey: "localSpeech")
     @Published var speechError: String?
+    @Published var personalized = !UserDefaults.standard.bool(forKey: "disablePersonalization") {
+        didSet {
+            UserDefaults.standard.set(!personalized, forKey: "disablePersonalization")
+            update()
+        }
+    }
+    @Published var confirmReset = false
+    @Published var rankingError: String?
+
+    func resetUsage() {
+        Task {
+            do {
+                try await fullText.clearUsage()
+                update()
+            } catch {
+                rankingError = "Could not clear saved usage. Please try again."
+            }
+        }
+    }
+
     @Published var storageError: String?
     private var fullText: ContentIndex
     private static var cacheURL: URL? {
@@ -276,9 +296,16 @@ final class Model: ObservableObject {
             }
             let content = searchContents ? await fullText.hits(text) : [:]
             guard !Task.isCancelled else { return }
+            var usage = [String: Double]()
+            if personalized {
+                do { usage = try await fullText.usageWeights() }
+                catch { rankingError = "Could not load saved usage. Showing standard results." }
+            }
+            guard !Task.isCancelled else { return }
+            let weights = usage
             let candidates = extra
             let worker = Task.detached(priority: .userInitiated) {
-                Search.matches(text, in: candidates.isEmpty ? snapshot : candidates + snapshot, content: content)
+                Search.matches(text, in: candidates.isEmpty ? snapshot : candidates + snapshot, content: content, usage: weights)
             }
             let hits = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             guard !Task.isCancelled, text == query else { return }
@@ -364,13 +391,17 @@ final class Model: ObservableObject {
         if item.kind == .folder { visit(url); return }
         opening = true
         let dismiss = dismissLauncher
+        let learn = personalized
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         let completion: @Sendable (NSRunningApplication?, Error?) -> Void = { [weak self] app, error in
             Task { @MainActor in
                 self?.opening = false
-                if error == nil, app != nil { dismiss?() }
-                else { NSSound.beep() }
+                guard error == nil, app != nil else { NSSound.beep(); return }
+                dismiss?()
+                guard let self, learn, self.personalized else { return }
+                do { try await self.fullText.recordOpen(item) }
+                catch { self.rankingError = "Could not save this launch for ranking." }
             }
         }
         if item.kind == .app {

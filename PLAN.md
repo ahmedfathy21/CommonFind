@@ -8,4 +8,5 @@
 6. Implemented in 0.4.0 — fuzzy name matching and an optional Quick Look pane.
 7. Implemented in 0.5.x — content search, launcher layout, keyboard navigation and quick opening.
 8. Implemented in 0.6.0 — persistent indexing, file event replay and per-file updates.
-9. Next, measure large indexes and prepare signed releases.
+9. Implemented in 0.7.0 — personalized ranking based on successful opens, with pause and reset controls.
+10. Next, measure large indexes and prepare signed releases.

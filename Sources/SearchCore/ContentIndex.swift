@@ -45,11 +45,14 @@ public actor ContentIndex {
                     [file.id, file.kind.rawValue, file.modified?.timeIntervalSinceReferenceDate, file.size, file.kind == .file && isUserPath(file.id) ? 1 : 0, priority(file)])
     }
 
-    func remove(_ path: String) throws {
-        try db?.run("SELECT bytes FROM files WHERE path=?", [path]) {
+    func remove(_ path: String, replacingWith kind: Entry.Kind? = nil) throws {
+        var keepUsage = false
+        try db?.run("SELECT bytes,kind FROM files WHERE path=?", [path]) {
+            keepUsage = kind?.rawValue == string($0,1)
             let bytes = Int(sqlite3_column_int64($0,0))
             if bytes > 0 { total -= bytes; count -= 1 }
         }
+        if !keepUsage { try db?.run("DELETE FROM usage WHERE path=?", [path]) }
         try db?.run("DELETE FROM files WHERE path=?", [path])
     }
 

@@ -13,6 +13,8 @@ swiftc -DKEYBOARD_TESTS -I "$bin" -I "$bin/Modules" "${objects[@]}" \
 # Start the next check in a fresh foreground session.
 .build/KeyboardTests "$@"
 if [[ "${1:-}" == "--open" ]]; then
+    sleep 2
     .build/KeyboardTests --file
+    sleep 2
     .build/KeyboardTests --finder
 fi

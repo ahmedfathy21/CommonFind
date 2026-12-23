@@ -38,6 +38,7 @@ final class Database {
               DELETE FROM docs WHERE rowid=OLD.id;
             END;
             CREATE TABLE IF NOT EXISTS roots(path TEXT PRIMARY KEY, identity TEXT, cursor INTEGER);
+            CREATE TABLE IF NOT EXISTS usage(path TEXT PRIMARY KEY, weight REAL NOT NULL, last REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS options(key TEXT PRIMARY KEY, value TEXT);
             """)
     }

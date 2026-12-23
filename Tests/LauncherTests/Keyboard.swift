@@ -65,7 +65,9 @@ struct Keyboard {
             try Data("CommonFind keyboard test \(n)".utf8).write(to: root.appendingPathComponent("CFKeyFixture \(n).txt"))
         }
         try fm.createDirectory(at: root.appendingPathComponent("CFTestFolder"), withIntermediateDirectories: true)
+        try Data().write(to: root.appendingPathComponent("A Studio Reference.txt"))
         model.roots = [root]
+        model.personalized = true
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         delegate.showSearch()
         expect("search field has focus") { NSApp.keyWindow?.firstResponder is NSTextView && !model.indexing }
@@ -109,12 +111,24 @@ struct Keyboard {
         delegate.shortcut.summon?()
         expect("shortcut restores focus") { NSApp.keyWindow?.firstResponder is NSTextView }
         if CommandLine.arguments.contains("--open") {
+            type("studio")
+            let reference = "A Studio Reference.txt"
+            let code = "Visual Studio Code"
+            func precedes(_ a: String, _ b: String) -> Bool {
+                guard !model.matching,
+                      let first = model.rows.firstIndex(where: { $0.name == a }),
+                      let second = model.rows.firstIndex(where: { $0.name == b }) else { return false }
+                return first < second
+            }
+            expect("baseline alphabetical order for studio") { precedes(reference, code) }
             type("VS Code")
             let launcher = NSApp.keyWindow!
             key(kVK_Return, "\r")
             expect("immediate Return opens Visual Studio Code and closes launcher") {
                 !launcher.isVisible && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.microsoft.VSCode"
             }
+            model.query = "studio"
+            expect("successful VS Code launch promotes it for studio") { precedes(code, reference) }
         }
         if CommandLine.arguments.contains("--file") {
             type("CFKeyFixture")
@@ -129,6 +143,22 @@ struct Keyboard {
             key(kVK_Return, "\r")
             expect("Return launches file handler and closes launcher") {
                 !fileWindow.isVisible && NSWorkspace.shared.frontmostApplication?.bundleURL == handler
+            }
+            model.query = "CFKeyFixture"
+            expect("successful file open promotes the second file") {
+                !model.matching && model.selected?.id == selected.id
+            }
+            model.personalized = false
+            expect("pausing personalization restores the standard order") {
+                !model.matching && model.selected?.name == "CFKeyFixture 1.txt"
+            }
+            model.personalized = true
+            expect("resuming personalization restores the learned order") {
+                !model.matching && model.selected?.id == selected.id
+            }
+            model.resetUsage()
+            expect("clearing history restores the standard order") {
+                !model.matching && model.selected?.name == "CFKeyFixture 1.txt"
             }
         }
         if CommandLine.arguments.contains("--finder") {

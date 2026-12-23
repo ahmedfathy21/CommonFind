@@ -9,7 +9,7 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.6.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.6.0/CommonFind-0.6.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.7.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.7.0/CommonFind-0.7.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
@@ -17,7 +17,7 @@ Requires macOS 14 or later. The universal app includes Apple silicon and Intel b
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
 3. Click **Add folder** to include your own files. Use **⌘Y** to preview a selected file.
 
-**Upgrading to 0.6.0?** CommonFind now saves its index on disk, including extracted text from previously added folders when content search is enabled. The database is restricted to your macOS account and has no separate encryption. To keep only names and metadata, turn off **Search file contents** in the sliders menu. [Read about storage and clearing the index](#privacy-and-limitations).
+**New in 0.7.0** — Personalized ranking is on by default. CommonFind saves a score and last open time locally for indexed apps and files you open through it. [Pause learning or reset your scores](#personalized-ranking) in the sliders menu. The local database has no separate encryption. [Read about storage and clearing the index](#privacy-and-limitations).
 
 ## Build and run
 
@@ -67,9 +67,17 @@ Choose **Add folder** on the home screen. Content search is enabled by default f
 
 Use the sliders menu to switch off **Search file contents** and clear indexed text while keeping filenames searchable. Extracted text can contain sensitive data and appears in result excerpts. CommonFind uses SQLite FTS5 for text search. It indexes up to 256 KiB of text per file and about 64 MiB of extracted text in total. Documents and images over 64 MiB are skipped, PDF reading stops at 150 pages, and Office XML extraction stops at 1 MiB. Some encoded messages, attachments and password-protected documents are not searchable. Files remain discoverable by name.
 
+## Personalized ranking
+
+CommonFind learns from indexed apps and files you successfully open through the launcher. Open one of several similar matches, then search again to see it move up. Exact names stay first. The app keeps content, path and fuzzy matches below literal name matches. Personalization only reorders matching items and leaves the home screen sorted by modification time.
+
+Each successful open adds one to the item's score. Each contribution loses half its influence every 14 days. CommonFind saves the indexed path, a running score and the most recent open time in the existing local database. It does not save queries, individual launch logs or clipboard usage, and it does not monitor other apps. Editing a file at the same path keeps its score. Deleting, moving or removing it from the index drops that score.
+
+Learning is on by default. In the sliders menu, uncheck **Learn from apps and files I open** to stop recording and using scores. Re-enable it to resume. Choose **Reset personalized ranking…** to erase scores without clearing your files or search index.
+
 ## Fuzzy search and previews
 
-Try `reprot` for Report.pdf, `qbr` for Quarterly Budget Review, or `cafe reprot` for a report in a Café folder. Exact names and prefixes rank first. Two or more leading initials match names, so `VS`, `VS Code`, and `VSCode` all find Visual Studio Code. Word boundaries include spaces, punctuation and lowercase-to-uppercase transitions. File extensions are excluded from initials. Terms of 3–48 characters can also match nearby letters in order. Starting at four characters, a term can have a missing, extra, substituted or transposed letter at a word prefix. Clipboard text, parent paths and terms containing a slash use literal matching.
+Try `reprot` for Report.pdf, `qbr` for Quarterly Budget Review, or `cafe reprot` for a report in a Café folder. Standard ranking prioritizes exact names and prefixes. Two or more leading initials match names, so `VS`, `VS Code`, and `VSCode` all find Visual Studio Code. Word boundaries include spaces, punctuation and lowercase-to-uppercase transitions. File extensions are excluded from initials. Terms of 3–48 characters can also match nearby letters in order. Starting at four characters, a term can have a missing, extra, substituted or transposed letter at a word prefix. Clipboard text, parent paths and terms containing a slash use literal matching.
 
 Press **⌘Y**, click the preview button beside the search field, or right-click a result and choose **Preview**. Use ↑ and ↓ to change the preview while the search field has focus. Files use macOS Quick Look, so available formats depend on the installed preview providers. Folders and apps show an icon and path. The clipboard row shows its text when enabled. Press Escape to hide the pane. The pane starts closed each time you open the search window.
 
@@ -78,7 +86,7 @@ Press **⌘Y**, click the preview button beside the search field, or right-click
 The first result is selected automatically. Use ↑ and ↓ while typing to move the highlight. If you press Return before a search finishes, CommonFind waits for that query’s results. Editing the query cancels the pending action.
 
 1. CommonFind scans /Applications and /System/Applications on launch. Choose **Add folder…** to include a project or your Downloads folder. Start with a small folder while trying the app.
-2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Exact names come first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
+2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Standard ranking puts exact names first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
 3. Double-click a folder to browse it. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
 4. Open the sliders menu beside the search box, select the folder and choose **Remove from search**. This leaves files untouched. A folder inside another indexed location stays searchable through that parent.
 
@@ -97,7 +105,7 @@ The first result is selected automatically. Use ↑ and ↓ while typing to move
 
 ## Privacy and limitations
 
-The app saves selected folder paths and the shortcut choice in local preferences. The packaged 0.6.0 app stores filenames, paths, metadata, event checkpoints and enabled text extractions in `~/Library/Application Support/CommonFind/.index/catalog-v1.sqlite`. The directory and database are restricted to the current user. The app does not encrypt the database separately. Local backups may include it. Clipboard text is never stored in this index. Remove a folder through the sliders menu to drop its entries, except where another selected folder still covers them. To reset the entire cache, quit CommonFind and delete only its `.index` directory. A fresh scan runs on next launch. It skips hidden items and package interiors and does not parse design layers. Large trees can take time and memory. Access depends on macOS permissions.
+The app saves selected folder paths and the shortcut choice in local preferences. The packaged app stores filenames, paths, metadata, event checkpoints, usage scores, last open times and enabled text extractions in `~/Library/Application Support/CommonFind/.index/catalog-v1.sqlite`. The directory and database are restricted to the current user. The app does not encrypt the database separately. Local backups may include it. Clipboard text is never stored in this index. Remove a folder through the sliders menu to drop its entries, except where another selected folder still covers them. To reset the entire cache, quit CommonFind and delete only its `.index` directory. A fresh scan runs on next launch. It skips hidden items and package interiors and does not parse design layers. Large trees can take time and memory. Access depends on macOS permissions.
 
 Clipboard text is off at launch. When enabled with an active query, the app reads current text and checks for changes once a second. Matching text may appear on screen, including sensitive material. Turn it off before copying secrets. There is no clipboard history, network service or telemetry.
 

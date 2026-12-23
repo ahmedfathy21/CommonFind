@@ -117,6 +117,8 @@ extension SearchTests {
 
     static func main() async throws {
         setbuf(stdout, nil)
+        try await testRanking()
+        if CommandLine.arguments.contains("--ranking-only") { return }
         try await testPersistence()
         if CommandLine.arguments.contains("--persistence-only") { return }
         let tests = SearchTests()

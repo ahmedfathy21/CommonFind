@@ -44,6 +44,15 @@ struct Explorer: View {
         .alert("Recording search", isPresented: Binding(get: { model.speechError != nil }, set: { if !$0 { model.speechError = nil } })) {
             Button("OK") { model.speechError = nil }
         } message: { Text(model.speechError ?? "") }
+        .alert("Reset personalized ranking?", isPresented: $model.confirmReset) {
+            Button("Cancel", role: .cancel) {}
+            Button("Reset", role: .destructive) { model.resetUsage() }
+        } message: {
+            Text("Remove saved app and file usage. Your search index and files will stay intact.")
+        }
+        .alert("Personalized ranking", isPresented: Binding(get: { model.rankingError != nil }, set: { if !$0 { model.rankingError = nil } })) {
+            Button("OK") { model.rankingError = nil }
+        } message: { Text(model.rankingError ?? "") }
         .onAppear { focused = true }
         .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in
             focused = true
@@ -70,6 +79,9 @@ struct Explorer: View {
             Button { model.previewVisible.toggle(); focused = true } label: { Image(systemName: "sidebar.right") }
                 .keyboardShortcut("y").help("Toggle preview (⌘Y)")
             Menu {
+                Toggle("Learn from apps and files I open", isOn: $model.personalized)
+                Button("Reset personalized ranking…") { model.confirmReset = true }
+                Divider()
                 Toggle("Search file contents", isOn: $model.searchContents)
                 Button(model.speech ? "Disable spoken-word search" : "Enable on-device spoken-word search…") {
                     model.toggleSpeech()
@@ -110,7 +122,7 @@ struct Explorer: View {
             ForEach(items.indices, id: \.self) { i in
                 Button {
                     if i == 0 { model.visit(nil) }
-                    else { NSWorkspace.shared.open(items[i].1) }
+                    else { model.open(Entry(url: items[i].1, kind: .app)) }
                 } label: {
                     VStack(spacing: 6) {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: items[i].1.path))

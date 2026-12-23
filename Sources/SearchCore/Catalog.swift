@@ -56,7 +56,7 @@ extension ContentIndex {
         for file in files {
             if let previous = byPath[file.id] {
                 if previous.modified == file.modified && previous.size == file.size && previous.kind == file.kind { continue }
-                try remove(file.id)
+                try remove(file.id, replacingWith: file.kind)
             }
             try insert(file)
         }
@@ -174,7 +174,7 @@ extension ContentIndex {
         }
         try Task.checkCancellation()
         try db.transaction {
-            for path in removePaths { try remove(path) }
+            for path in removePaths { try remove(path, replacingWith: additions[path]?.kind) }
             for file in additions.values { try insert(file) }
             if batch.cursor > 0 {
                 try db.run("UPDATE roots SET cursor=max(cursor,?) WHERE path=?", [Int64(bitPattern: batch.cursor),root.path])

@@ -68,11 +68,12 @@ public struct Entry: Identifiable, Hashable, Sendable {
 }
 
 public enum Search {
-    public static func matches(_ query: String, in entries: [Entry], limit: Int = 200, content: [String: String] = [:]) -> [Entry] {
+    public static func matches(_ query: String, in entries: [Entry], limit: Int = 200, content: [String: String] = [:], usage: [String: Double] = [:]) -> [Entry] {
         let key = Entry.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !key.isEmpty, limit > 0 else { return [] }
         let words = key.split(whereSeparator: { $0.isWhitespace }).map(Term.init)
         var buckets = Array(repeating: [Entry](), count: 17)
+        var learned: [(score: Double, hit: Entry)] = []
         for entry in entries {
             if Task.isCancelled { return [] }
             let nameRank = entry.score(key, words: words)
@@ -90,9 +91,31 @@ public enum Search {
             }
             guard nameRank != nil || hit.excerpt != nil else { continue }
             let rank = min(nameRank.map { $0 >= 4 ? $0 + 1 : $0 } ?? 16, hit.excerpt == nil ? 16 : 4)
-            if buckets[rank].count < limit { buckets[rank].append(hit) }
+            // Apply personalization before truncation, even for a favorite
+            // beyond the first 200 results. Protect exact names and keep
+            // content, path and fuzzy hits below literal name matches.
+            if !usage.isEmpty, let weight = usage[entry.id], weight > 0 {
+                let floor = rank == 0 ? -3.0 : (rank <= 3 ? 0.01 : 3.01)
+                let boost = min(2.75, Double(rank) - floor) * (weight / (weight + 2))
+                learned.append((Double(rank) - boost, hit))
+            } else if buckets[rank].count < limit {
+                buckets[rank].append(hit)
+            }
         }
-        return Array(buckets.joined().prefix(limit))
+        guard !learned.isEmpty else { return Array(buckets.joined().prefix(limit)) }
+        learned.sort { $0.score < $1.score }
+        var result = [Entry]()
+        var next = 0
+        for (rank, bucket) in buckets.enumerated() {
+            while next < learned.count && learned[next].score <= Double(rank) {
+                result.append(learned[next].hit)
+                if result.count == limit { return result }
+                next += 1
+            }
+            result.append(contentsOf: bucket.prefix(limit - result.count))
+            if result.count == limit { break }
+        }
+        return result
     }
 }
 
