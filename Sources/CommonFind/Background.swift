@@ -1,7 +1,9 @@
 import ServiceManagement
 import SwiftUI
 
+#if !KEYBOARD_TESTS
 @main
+#endif
 @MainActor
 struct CommonFind: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -40,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var searchWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        shortcut.summon = { [weak self] in self?.showSearch() }
+        shortcut.summon = { [weak self] in self?.toggleSearch() }
         model.refresh()
         // Only explicit installation requests opt in. Respect later changes in macOS.
         if CommandLine.arguments.contains("--enable-login") {
@@ -59,13 +61,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
+    func toggleSearch() {
+        if let window = searchWindow, window.isKeyWindow, window.isVisible, !window.isMiniaturized {
+            window.performClose(nil)
+        } else {
+            showSearch()
+        }
+    }
+
     func showSearch() {
         model.showHome()
         if searchWindow == nil {
             let content = Explorer(model: model, shortcut: shortcut)
                 .environmentObject(login)
                 .frame(minWidth: 620, minHeight: 490)
-            let window = NSWindow(contentViewController: NSHostingController(rootView: content))
+            let window = LauncherWindow(contentViewController: NSHostingController(rootView: content))
+            window.model = model
+            model.dismissLauncher = { [weak window] in window?.close() }
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
@@ -88,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        model.dismissLauncher = nil
         model.previewVisible = false
         model.query = ""
         searchWindow = nil

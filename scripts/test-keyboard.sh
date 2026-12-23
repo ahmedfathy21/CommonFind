@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+swift build --target SearchCore
+bin="$(swift build --show-bin-path)"
+objects=("$bin/SearchCore.o")
+if [[ ! -f "${objects[0]}" ]]; then
+    objects=("$bin"/SearchCore.build/*.swift.o)
+fi
+swiftc -DKEYBOARD_TESTS -I "$bin" -I "$bin/Modules" "${objects[@]}" \
+    Sources/CommonFind/*.swift Tests/LauncherTests/Keyboard.swift -o .build/KeyboardTests
+# Each external launch hands foreground control to a different process.
+# Start the next check in a fresh foreground session.
+.build/KeyboardTests "$@"
+if [[ "${1:-}" == "--open" ]]; then
+    .build/KeyboardTests --file
+    .build/KeyboardTests --finder
+fi

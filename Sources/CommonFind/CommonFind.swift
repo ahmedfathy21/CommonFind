@@ -48,15 +48,10 @@ struct Explorer: View {
         .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in
             focused = true
         }
-        .onExitCommand {
-            if model.previewVisible { model.previewVisible = false; focused = true }
-            else if model.query.isEmpty { NSApp.keyWindow?.performClose(nil) }
-            else { model.query = ""; focused = true }
-        }
         .onReceive(timer) { _ in
             guard model.clipboard, model.searching, model.change != NSPasteboard.general.changeCount else { return }
             model.change = NSPasteboard.general.changeCount
-            model.update()
+            model.update(preserve: true)
         }
     }
 
@@ -66,9 +61,7 @@ struct Explorer: View {
                 .keyboardShortcut("f").accessibilityLabel("Focus search")
             TextField("", text: $model.query, prompt: Text(model.searchContents ? "Search apps, files, or words inside them…" : "Search names and paths…").foregroundColor(plum.opacity(0.65)))
                 .foregroundStyle(plum).textFieldStyle(.plain).font(.system(size: 18)).focused($focused)
-                .onSubmit { if let item = model.selected { model.open(item) } }
-                .onKeyPress(.downArrow) { move(1); return .handled }
-                .onKeyPress(.upArrow) { move(-1); return .handled }
+                .onSubmit { model.activateSelection() }
                 .accessibilityLabel("Search CommonFind")
             if !model.query.isEmpty {
                 Button { model.query = ""; focused = true } label: { Image(systemName: "xmark.circle.fill") }
@@ -177,13 +170,6 @@ struct Explorer: View {
         .padding(.top, 10)
     }
 
-    func move(_ offset: Int) {
-        let items = model.rows
-        guard !items.isEmpty else { return }
-        let current = items.firstIndex { $0.id == model.selection } ?? 0
-        model.selection = items[max(0, min(items.count - 1, current + offset))].id
-    }
-
     var results: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -197,7 +183,7 @@ struct Explorer: View {
                 if let id { proxy.scrollTo(id) }
             }
             .overlay {
-                if model.rows.isEmpty && !model.indexing && !model.browsing {
+                if model.rows.isEmpty && !model.matching && !model.indexing && !model.browsing {
                     VStack(spacing: 9) {
                         Image(systemName: "folder.badge.plus").font(.largeTitle)
                         Text(model.searching ? (model.reading ? "Reading file contents…" : "No matches") : "No files here yet").font(.headline)
@@ -230,7 +216,9 @@ struct Explorer: View {
             }
         }
         .foregroundStyle(.white).padding(.horizontal, 10).frame(height: item.excerpt == nil ? 54 : 70)
-        .background(model.selection == item.id ? Color.white.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+        .background(model.selection == item.id ? Color.white.opacity(0.23) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(model.selection == item.id ? .white.opacity(0.7) : .clear, lineWidth: 1.5))
+        .accessibilityAddTraits(model.selection == item.id ? .isSelected : [])
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { model.open(item); focused = true }
         .onTapGesture { model.selection = item.id; focused = true }
@@ -242,7 +230,7 @@ struct Explorer: View {
             }
             if let url = item.url {
                 Button("Open") { model.open(item) }
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                Button("Show in Finder") { model.reveal(url) }
             }
             Button(item.url == nil ? "Copy Text" : "Copy Path") { model.copy(item) }
         }

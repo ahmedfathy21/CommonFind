@@ -7,7 +7,12 @@ final class Model: ObservableObject {
     static let apps = ["/Applications", "/System/Applications"].map { URL(fileURLWithPath: $0) }
     @Published var roots = (UserDefaults.standard.stringArray(forKey: "folders") ?? []).map { URL(fileURLWithPath: $0) }
     @Published var location: URL?
-    @Published var query = "" { didSet { update() } }
+    @Published var query = "" { didSet { if oldValue != query { update() } } }
+    @Published private(set) var matching = false
+    private var pendingMoves: [Int] = []
+    private var pendingReveal: Bool?
+    var dismissLauncher: (() -> Void)?
+    private var opening = false
     @Published var previewVisible = false
     @Published var clipboard = false { didSet { update() } }
     @Published var rows: [Entry] = []
@@ -117,7 +122,7 @@ final class Model: ObservableObject {
         }
         pending = []
         enqueue(sources)
-        loadFolder()
+        loadFolder(live: true)
     }
 
     // Changes during a scan are queued for the next pass, never cancelling
@@ -190,6 +195,11 @@ final class Model: ObservableObject {
 
     func update(preserve: Bool = false) {
         searchTask?.cancel()
+        if !preserve {
+            pendingMoves.removeAll()
+            pendingReveal = nil
+        }
+        matching = searching
         if !searching {
             show(home ? recent : (location == nil ? index : contents), preserve: preserve)
             return
@@ -211,7 +221,15 @@ final class Model: ObservableObject {
                 Search.matches(text, in: candidates.isEmpty ? snapshot : candidates + snapshot, content: content)
             }
             let hits = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
-            if !Task.isCancelled { show(hits, preserve: preserve) }
+            guard !Task.isCancelled, text == query else { return }
+            matching = false
+            show(hits, preserve: preserve)
+            let moves = pendingMoves
+            let action = pendingReveal
+            pendingMoves.removeAll()
+            pendingReveal = nil
+            for offset in moves { move(offset) }
+            if let action { activateSelection(reveal: action) }
         }
     }
 
@@ -251,12 +269,55 @@ final class Model: ObservableObject {
         refresh()
     }
 
-    func open(_ item: Entry) {
-        if let url = item.url {
-            if item.kind == .folder { visit(url) }
-            else if !NSWorkspace.shared.open(url) { NSSound.beep() }
+    func move(_ offset: Int) {
+        if matching && rows.isEmpty {
+            if pendingReveal == nil && pendingMoves.count < 200 { pendingMoves.append(offset) }
+            return
+        }
+        guard !rows.isEmpty else { return }
+        let current = rows.firstIndex { $0.id == selection } ?? 0
+        selection = rows[max(0, min(rows.count - 1, current + offset))].id
+    }
+
+    func activateSelection(reveal: Bool = false) {
+        // A fresh query clears the old rows. Keep fast Return/arrow presses
+        // until its results arrive, discarding them if the query changes.
+        if matching && rows.isEmpty {
+            pendingReveal = reveal
+            return
+        }
+        guard let selected else { return }
+        if reveal {
+            if let url = selected.url { self.reveal(url) }
         } else {
-            copy(item)
+            open(selected)
+        }
+    }
+
+    func reveal(_ url: URL) {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+        dismissLauncher?()
+    }
+
+    func open(_ item: Entry) {
+        guard !opening else { return }
+        guard let url = item.url else { copy(item); return }
+        if item.kind == .folder { visit(url); return }
+        opening = true
+        let dismiss = dismissLauncher
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        let completion: @Sendable (NSRunningApplication?, Error?) -> Void = { [weak self] app, error in
+            Task { @MainActor in
+                self?.opening = false
+                if error == nil, app != nil { dismiss?() }
+                else { NSSound.beep() }
+            }
+        }
+        if item.kind == .app {
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration, completionHandler: completion)
+        } else {
+            NSWorkspace.shared.open(url, configuration: configuration, completionHandler: completion)
         }
     }
 

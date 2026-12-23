@@ -9,7 +9,7 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.5.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.5.0/CommonFind-0.5.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.5.1 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.5.1/CommonFind-0.5.1-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
@@ -71,6 +71,8 @@ Press **⌘Y**, click the preview button beside the search field, or right-click
 
 ## First search
 
+The first result is selected automatically. Use ↑ and ↓ while typing to move the highlight. If you press Return before a search finishes, CommonFind waits for that query’s results. Editing the query cancels the pending action.
+
 1. CommonFind scans /Applications and /System/Applications on launch. Choose **Add folder…** to include a project or your Downloads folder. Start with a small folder while trying the app.
 2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Exact names come first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
 3. Double-click a folder to browse it. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
@@ -78,12 +80,13 @@ Press **⌘Y**, click the preview button beside the search field, or right-click
 
 | Shortcut | Action |
 | --- | --- |
-| ⌃⌥Space | Show search globally (default) |
+| ⌃⌥Space | Show or dismiss the focused launcher (default) |
 | ⌘, | Configure the shortcut |
 | ⌘F | Focus search |
 | ⌘O | Add a folder |
 | ↑ / ↓ | Move selection while searching |
-| Return | Browse a folder, open an item or copy clipboard text |
+| Return / keypad Enter | Open the highlighted app or file and dismiss the launcher, browse a folder or copy clipboard text |
+| ⌘Return | Reveal the highlighted item in Finder |
 | ⌘Y | Toggle the preview pane |
 | Escape | Hide preview, then clear search, then close the window |
 | ⌘R | Force a full rebuild |
