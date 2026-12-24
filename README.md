@@ -9,15 +9,15 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.8.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.8.0/CommonFind-0.8.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.9.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.9.0/CommonFind-0.9.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
 1. If upgrading, quit CommonFind from the menu bar. Unzip the download and move CommonFind.app to Applications, replacing the previous version.
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
-3. Click **Add folder** to include your own files. Use **⌘Y** to preview a selected file.
+3. Type **Documents** and press Return to browse it, or click **Files** to browse your home folder. Use **⌘Y** to preview a selected file.
 
-**New in 0.8.0** — The GNOME-inspired launcher brings a rounded search bar, a shortcut dock and dark translucent panels for recent files and results.
+**New in 0.9.0** — CommonFind now searches visible file and folder names in your home folder automatically. Start typing while the first scan runs. The local index stays up to date as files change and is reused after restart. Only folders you add explicitly are searched for file contents. [See scope and privacy settings](#privacy-and-limitations).
 
 ### Customize your background
 
@@ -53,7 +53,7 @@ To use ⌘Space, first free that combination in macOS keyboard shortcut settings
 
 CommonFind builds and saves a local catalog the first time you launch the packaged app. Later launches load it and ask macOS FSEvents for changes since each folder’s last saved checkpoint. CommonFind commits each batch and its checkpoint together. Unfinished extraction jobs resume after launch.
 
-Ordinary edits, additions, deletions and renames update just the changed paths. Moving in a directory indexes its contents. Adding another search folder keeps the existing folders. A manual refresh (⌘R), lost event history, a replaced root or inaccessible folders can require a recovery scan. When a watcher cannot start, CommonFind checks the affected folder every 30 seconds. If you move an added root itself, add its new location.
+Ordinary edits, additions, deletions and renames update just the changed paths. Moving in a directory indexes its contents. Adding another search folder keeps the existing folders. A manual refresh (⌘R), lost event history, a replaced root or inaccessible folders can require a recovery scan. When a watcher cannot start, CommonFind checks the affected folder every 30 seconds for added folders or every 60 seconds for automatic Home search. If you move an added root itself, add its new location.
 
 Test executables and unbundled development runs also default to memory so they do not alter the installed app’s index.
 
@@ -89,10 +89,10 @@ Press **⌘Y**, click the preview button beside the search field, or right-click
 
 The first result is selected automatically. Use ↑ and ↓ while typing to move the highlight. If you press Return before a search finishes, CommonFind waits for that query’s results. Editing the query cancels the pending action.
 
-1. CommonFind scans /Applications and /System/Applications on launch. Choose **Add folder…** to include a project or your Downloads folder. Start with a small folder while trying the app.
+1. CommonFind automatically searches apps and visible file and folder names under your home folder. Standard folders such as Documents, Downloads and Desktop are available while the background scan runs. Choose **Add folder** for other locations, including external drives, or to search inside supported files.
 2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Standard ranking puts exact names first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
 3. Double-click a folder to browse it. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
-4. Open the sliders menu beside the search box, select the folder and choose **Remove from search**. This leaves files untouched. A folder inside another indexed location stays searchable through that parent.
+4. Open the sliders menu beside the search box, select the folder and choose **Remove from search**. This leaves files untouched. Names covered by Home or another selected folder stay searchable. Turn off **Search names in Home** in the sliders menu to clear the automatic index.
 
 | Shortcut | Action |
 | --- | --- |
@@ -108,6 +108,8 @@ The first result is selected automatically. Use ↑ and ↓ while typing to move
 | ⌘R | Rescan folders and reuse unchanged text |
 
 ## Privacy and limitations
+
+Automatic Home search stores names, paths, metadata and usage locally in `~/Library/Application Support/CommonFind/.index/home-names-v1.sqlite`. It skips hidden items, package interiors, the top-level Library and directories named `node_modules`, `venv`, `DerivedData` and `Pods`. Only explicitly added folders enable content extraction. If macOS denies access, check Files and Folders in Privacy & Security and refresh with ⌘R.
 
 The app saves selected folder paths and the shortcut choice in local preferences. The packaged app stores filenames, paths, metadata, event checkpoints, usage scores, last open times and enabled text extractions in `~/Library/Application Support/CommonFind/.index/catalog-v1.sqlite`. The directory and database are restricted to the current user. The app does not encrypt the database separately. Local backups may include it. Clipboard text is never stored in this index. Remove a folder through the sliders menu to drop its entries, except where another selected folder still covers them. To reset the entire cache, quit CommonFind and delete only its `.index` directory. A fresh scan runs on next launch. It skips hidden items and package interiors and does not parse design layers. Large trees can take time and memory. Access depends on macOS permissions.
 

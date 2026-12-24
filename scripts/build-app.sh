@@ -13,8 +13,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>CommonFind</string>
 <key>CFBundleIdentifier</key><string>org.commonfind.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.8.0</string>
-<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>0.9.0</string>
+<key>CFBundleVersion</key><string>11</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>CommonFind uses on-device speech recognition to search spoken words in recordings in your selected folders.</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

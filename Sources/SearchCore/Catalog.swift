@@ -17,7 +17,7 @@ extension ContentIndex {
 
     // Foundation sometimes shortens /private/var to /var, whereas the
     // directory enumerator and FSEvents return physical paths.
-    private static func physical(_ url: URL) -> URL {
+    public nonisolated static func physical(_ url: URL) -> URL {
         guard let path = realpath(url.path, nil) else { return url }
         defer { free(path) }
         return URL(fileURLWithPath: String(cString: path), isDirectory: true)
@@ -115,7 +115,7 @@ extension ContentIndex {
     }
 
     private func rescan(_ root: URL, cursor: UInt64) throws -> Scan {
-        let scan = Scan.read([root])
+        let scan = Scan.read([root], homeRoot: homeNamesOnly ? root.path : nil)
         try Task.checkCancellation()
         scans += 1
         let identity = scan.skipped == 0 ? Self.identity(root) : ""
@@ -144,6 +144,7 @@ extension ContentIndex {
         for path in batch.paths.sorted() {
             try Task.checkCancellation()
             guard !covered.contains(where: { path.hasPrefix($0) }) else { continue }
+            if homeNamesOnly && Scan.excludedFromHome(path, root: root.path) { continue }
             let relative = path.dropFirst(prefix.count)
             guard !relative.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { continue }
             let url = URL(fileURLWithPath: path, isDirectory: false)
@@ -165,7 +166,7 @@ extension ContentIndex {
             if let item {
                 additions[path] = item
                 if item.kind == .folder {
-                    let scan = Scan.read([url])
+                    let scan = Scan.read([url], homeRoot: homeNamesOnly ? root.path : nil)
                     skipped += scan.skipped
                     for child in scan.entries { additions[child.id] = child }
                     covered.append(Self.prefix(path))

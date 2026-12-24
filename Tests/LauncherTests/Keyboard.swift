@@ -55,22 +55,64 @@ struct Keyboard {
     }
 
     static func runChecks() throws {
-        let delegate = AppDelegate()
-        let model = delegate.model
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = ContentIndex.physical(fm.temporaryDirectory).appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }
-        for n in 1...24 {
-            try Data("CommonFind keyboard test \(n)".utf8).write(to: root.appendingPathComponent("CFKeyFixture \(n).txt"))
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let docs = home.appendingPathComponent("Documents", isDirectory: true)
+        let project = docs.appendingPathComponent("CFLocalProject", isDirectory: true)
+        try fm.createDirectory(at: project, withIntermediateDirectories: true)
+        for name in ["Library", "node_modules", ".hidden"] {
+            let skipped = home.appendingPathComponent(name)
+            try fm.createDirectory(at: skipped, withIntermediateDirectories: true)
+            try Data().write(to: skipped.appendingPathComponent("CFOmitted.txt"))
         }
-        try fm.createDirectory(at: root.appendingPathComponent("CFTestFolder"), withIntermediateDirectories: true)
-        try Data().write(to: root.appendingPathComponent("A Studio Reference.txt"))
-        model.roots = [root]
+        let model = Model(homeURL: home)
+        let delegate = AppDelegate(model: model)
+        let work = root.appendingPathComponent("CFChosenFolder", isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        for n in 1...24 {
+            try Data("CommonFind keyboard test \(n)".utf8).write(to: work.appendingPathComponent("CFKeyFixture \(n).txt"))
+        }
+        try fm.createDirectory(at: work.appendingPathComponent("CFTestFolder"), withIntermediateDirectories: true)
+        try Data().write(to: work.appendingPathComponent("A Studio Reference.txt"))
+        model.roots = []
         model.personalized = true
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         delegate.showSearch()
         expect("search field has focus") { NSApp.keyWindow?.firstResponder is NSTextView && !model.indexing }
+        expect("Documents available without adding folders") { model.selected?.id == docs.path }
+        type("Documents")
+        key(kVK_Return, "\r")
+        expect("Return browses Documents") { model.location?.path == docs.path && model.rows.contains { $0.id == project.path } }
+        type("CFLocalProject")
+        expect("nested folder searchable") { model.selected?.id == project.path && !model.discovering }
+        let note = project.appendingPathComponent("CFNewNote.txt")
+        try Data("CFSecretBody".utf8).write(to: note)
+        type("CFNewNote")
+        expect("live home filename") { model.selected?.id == note.path }
+        type("CFSecretBody")
+        expect("automatic search skips file contents") { !model.matching && model.rows.isEmpty }
+        type("CFNewNote")
+        expect("filename still selected") { model.selected?.id == note.path }
+        try fm.removeItem(at: note)
+        expect("home deletion") { !model.matching && model.rows.isEmpty }
+        type("CFOmitted")
+        expect("home exclusions") { !model.matching && model.rows.isEmpty }
+        model.showHome()
+        model.roots = [work, project]
+        model.refresh(force: false)
+        expect("explicit roots ready") { !model.indexing && !model.discovering }
+        type("CFLocalProject")
+        expect("overlapping root appears once") { !model.matching && model.rows.filter { $0.id == project.path }.count == 1 }
+        model.searchHome = false
+        type("Documents")
+        expect("turning off Home hides automatic places") { !model.matching && !model.rows.contains { $0.id == docs.path } }
+        model.searchHome = true
+        expect("turning on Home restores Documents") { !model.discovering && model.selected?.id == docs.path }
+        type("CFChosenFolder")
+        expect("chosen root searchable") { model.selected?.id == work.path }
         type("CFKeyFixture")
         expect("first result selected") { model.rows.count == 24 && model.selected?.name == "CFKeyFixture 1.txt" }
         for _ in 0..<18 { key(kVK_DownArrow, "\u{F701}") }

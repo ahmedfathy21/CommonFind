@@ -5,6 +5,7 @@ import SQLite3
 /// durable, so quitting midway through OCR leaves only unfinished work.
 public actor ContentIndex {
     let databaseURL: URL?
+    let homeNamesOnly: Bool
     var db: Database?
     var speech: Bool
     var enabled = true
@@ -15,7 +16,8 @@ public actor ContentIndex {
     public private(set) var extractions = 0
     public internal(set) var scans = 0
 
-    public init(speech: Bool = false, databaseURL: URL? = nil) {
+    public init(speech: Bool = false, databaseURL: URL? = nil, homeNamesOnly: Bool = false) {
+        self.homeNamesOnly = homeNamesOnly
         self.speech = speech
         self.databaseURL = databaseURL
     }

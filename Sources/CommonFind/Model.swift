@@ -47,6 +47,7 @@ final class Model: ObservableObject {
         Task {
             do {
                 try await fullText.clearUsage()
+                try await homeCatalog.store.clearUsage()
                 update()
             } catch {
                 rankingError = "Could not clear saved usage. Please try again."
@@ -62,8 +63,61 @@ final class Model: ObservableObject {
             .appendingPathComponent("CommonFind/.index/catalog-v1.sqlite")
     }
 
-    init() {
+    let homeURL: URL
+    private let homeCatalog: HomeCatalog
+    private var discovered: [Entry] = []
+    private var explicit: [Entry] = []
+    private var places: [Entry] = []
+    @Published private(set) var discovering = false
+    @Published private(set) var homeLimited = false
+    @Published var searchHome = !UserDefaults.standard.bool(forKey: "disableHomeNames") {
+        didSet {
+            UserDefaults.standard.set(!searchHome, forKey: "disableHomeNames")
+            discovered = []
+            rebuild()
+            update()
+            discover(force: false)
+        }
+    }
+    var showingPlaces: Bool { recent.isEmpty }
+
+    init(homeURL: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.homeURL = homeURL
         fullText = ContentIndex(databaseURL: Self.cacheURL)
+        homeCatalog = HomeCatalog(root: homeURL, database: Self.cacheURL?
+            .deletingLastPathComponent().appendingPathComponent("home-names-v1.sqlite"))
+    }
+
+    private func discover(force: Bool) {
+        discovering = searchHome
+        homeLimited = false
+        homeCatalog.start(enabled: searchHome, force: force) { [weak self] files, limited in
+            guard let self else { return }
+            self.discovering = false
+            self.homeLimited = self.homeLimited || limited
+            self.discovered = files
+            self.rebuild()
+            if let location = self.location, location == self.homeURL || location.path.hasPrefix(self.homeURL.path + "/") {
+                self.loadFolder(live: true)
+            }
+            self.update(preserve: true)
+        }
+    }
+
+    private func rebuild() {
+        var seen = Set<String>()
+        var folders = [URL]()
+        if searchHome {
+            folders = ["Documents", "Downloads", "Desktop", "Pictures", "Music", "Movies", "Applications"]
+                .map { homeURL.appendingPathComponent($0, isDirectory: true) }
+                .filter { FileManager.default.fileExists(atPath: $0.path) }
+            folders.append(homeURL)
+        }
+        places = (folders + roots.map(ContentIndex.physical)).filter { seen.insert($0.path).inserted }.map { Entry(url: $0, kind: .folder) }
+        index = places
+        index += explicit.filter { seen.insert($0.id).inserted }
+        index += discovered.filter { seen.insert($0.id).inserted }
+        count = index.count
     }
 
     func toggleSpeech() {
@@ -148,6 +202,9 @@ final class Model: ObservableObject {
     private var fallback: Task<Void, Never>?
 
     func refresh(force: Bool = true) {
+        rebuild()
+        update(preserve: true)
+        discover(force: force)
         scanTask?.cancel()
         textTask?.cancel()
         textTask = nil
@@ -235,9 +292,9 @@ final class Model: ObservableObject {
     }
 
     private func accept(_ result: CatalogSnapshot, refreshFolder: Bool = true) {
-        index = result.entries
+        explicit = result.entries
         recent = result.recent
-        count = index.count
+        rebuild()
         skipped = result.skipped
         if refreshFolder && location != nil { loadFolder(live: true) }
         update(preserve: true)
@@ -281,14 +338,14 @@ final class Model: ObservableObject {
         }
         matching = searching
         if !searching {
-            show(home ? recent : (location == nil ? index : contents), preserve: preserve)
+            show(home ? (showingPlaces ? places : recent) : (location == nil ? index : contents), preserve: preserve)
             return
         }
         let text = query
         let snapshot = index
         if !preserve { rows = []; selection = nil }
         searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(80))
+            try? await Task.sleep(for: .milliseconds(15))
             guard !Task.isCancelled else { return }
             var extra: [Entry] = []
             if clipboard, let value = NSPasteboard.general.string(forType: .string), !value.isEmpty {
@@ -298,7 +355,12 @@ final class Model: ObservableObject {
             guard !Task.isCancelled else { return }
             var usage = [String: Double]()
             if personalized {
-                do { usage = try await fullText.usageWeights() }
+                do {
+                    usage = try await fullText.usageWeights()
+                    if searchHome && !discovering {
+                        usage.merge(try await homeCatalog.store.usageWeights(), uniquingKeysWith: max)
+                    }
+                }
                 catch { rankingError = "Could not load saved usage. Showing standard results." }
             }
             guard !Task.isCancelled else { return }
@@ -344,8 +406,8 @@ final class Model: ObservableObject {
         textCount = 0
         reading = false
         recent = []
-        index = []
-        count = 0
+        explicit = []
+        rebuild()
         visit(nil)
         save()
     }
@@ -400,7 +462,12 @@ final class Model: ObservableObject {
                 guard error == nil, app != nil else { NSSound.beep(); return }
                 dismiss?()
                 guard let self, learn, self.personalized else { return }
-                do { try await self.fullText.recordOpen(item) }
+                do {
+                    try await self.fullText.recordOpen(item)
+                    if self.searchHome && url.path.hasPrefix(self.homeURL.path + "/") {
+                        try await self.homeCatalog.store.recordOpen(item)
+                    }
+                }
                 catch { self.rankingError = "Could not save this launch for ranking." }
             }
         }

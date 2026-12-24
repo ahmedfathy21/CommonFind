@@ -14,12 +14,13 @@ public struct Entry: Identifiable, Hashable, Sendable {
     private let title: String
     private let path: String
     private let abbreviations: Abbreviations
-    public var id: String { url?.path ?? "clipboard" }
+    public let id: String
 
     public init(url: URL, kind: Kind, modified: Date? = nil, size: Int? = nil) {
         self.modified = modified
         self.size = size
         self.url = url
+        id = url.path
         self.kind = kind
         name = (kind == .app ? url.deletingPathExtension() : url).lastPathComponent
         parent = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
@@ -33,6 +34,7 @@ public struct Entry: Identifiable, Hashable, Sendable {
         modified = nil
         size = nil
         url = nil
+        id = "clipboard"
         kind = .clipboard
         name = clipboard
         parent = "Current clipboard · Return to copy"
@@ -134,7 +136,19 @@ public struct Scan: Sendable {
                      modified: info.contentModificationDate, size: info.fileSize)
     }
 
-    public static func read(_ roots: [URL], recursive: Bool = true) -> Scan {
+    // Keep the same scope for initial scans, moved subtrees and live events.
+    public static func homeIncludes(_ path: String, root: String) -> Bool {
+        guard path.hasPrefix(root + "/") else { return true }
+        return !excludedFromHome(path, root: root) &&
+            !path.dropFirst(root.count + 1).split(separator: "/").contains { $0.hasPrefix(".") }
+    }
+
+    static func excludedFromHome(_ path: String, root: String) -> Bool {
+        let parts = path.dropFirst(root.count + 1).split(separator: "/")
+        return parts.first == "Library" || parts.contains { ["node_modules", "venv", "DerivedData", "Pods"].contains($0) }
+    }
+
+    public static func read(_ roots: [URL], recursive: Bool = true, homeRoot: String? = nil) -> Scan {
         let fm = FileManager.default
         var result = Scan()
         var seen = Set<String>()
@@ -147,6 +161,10 @@ public struct Scan: Sendable {
             else { result.skipped += 1; continue }
             for case let url as URL in files {
                 if Task.isCancelled { return Scan() }
+                if let homeRoot, excludedFromHome(url.path, root: homeRoot) {
+                    files.skipDescendants()
+                    continue
+                }
                 guard seen.insert(url.path).inserted else {
                     if recursive { files.skipDescendants() }
                     continue

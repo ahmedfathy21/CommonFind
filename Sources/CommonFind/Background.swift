@@ -36,7 +36,19 @@ private struct SearchMenu: View {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let model = Model()
+    let model: Model
+
+    override init() {
+        model = Model()
+        super.init()
+    }
+
+    #if KEYBOARD_TESTS
+    init(model: Model) {
+        self.model = model
+        super.init()
+    }
+    #endif
     let login = LoginItem()
     lazy var shortcut = Shortcut()
     private var searchWindow: NSWindow?

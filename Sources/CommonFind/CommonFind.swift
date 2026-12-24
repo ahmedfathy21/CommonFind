@@ -115,12 +115,14 @@ struct Explorer: View {
                 Toggle("Learn from apps and files I open", isOn: $model.personalized)
                 Button("Reset personalized ranking…") { model.confirmReset = true }
                 Divider()
+                Toggle("Search names in Home", isOn: $model.searchHome)
                 Toggle("Search file contents", isOn: $model.searchContents)
                 Button(model.speech ? "Disable spoken-word search" : "Enable on-device spoken-word search…") {
                     model.toggleSpeech()
                 }.disabled(!model.searchContents)
                 Toggle("Include current clipboard text", isOn: $model.clipboard)
                 Divider()
+                Button("Browse Home") { model.visit(model.homeURL); focused = true }
                 Button("All indexed items") { model.visit(nil) }
                 Button("Applications") { model.visit(Model.apps[0]) }
                 Button("System apps") { model.visit(Model.apps[1]) }
@@ -155,7 +157,7 @@ struct Explorer: View {
         return HStack(spacing: 0) {
             ForEach(items.indices, id: \.self) { i in
                 Button {
-                    if i == 0 { model.visit(nil) }
+                    if i == 0 { model.visit(model.homeURL); focused = true }
                     else { model.open(Entry(url: items[i].1, kind: .app)) }
                 } label: {
                     VStack(spacing: 2) {
@@ -176,7 +178,7 @@ struct Explorer: View {
                     Button { model.visit(url.deletingLastPathComponent()) } label: { Image(systemName: "arrow.up") }.help("Parent folder")
                 }
             }
-            Text(model.searching ? "Search results" : landing ? "Recent files" : model.location?.lastPathComponent ?? "All items")
+            Text(model.searching ? "Search results" : landing ? (model.showingPlaces ? "Folders" : "Recent files") : model.location?.lastPathComponent ?? "All items")
                 .font(.system(size: 16, weight: .semibold)).lineLimit(1)
             Spacer()
             if landing {
@@ -196,14 +198,14 @@ struct Explorer: View {
                 Label("Add folder", systemImage: "folder.badge.plus").fontWeight(.semibold)
             }.keyboardShortcut("o")
             Spacer()
-            if model.reading || model.indexing || model.browsing {
+            if model.discovering || model.reading || model.indexing || model.browsing {
                 ProgressView().controlSize(.small)
             }
             Text("\(model.count) items" + (model.searchContents ? "  ·  \(model.textCount) with text" : "  ·  Names only"))
                 .font(.callout.monospacedDigit()).lineLimit(1)
-            if model.storageError != nil || model.limited || model.skipped + model.browseErrors > 0 || model.watchFailed {
+            if model.homeLimited || model.storageError != nil || model.limited || model.skipped + model.browseErrors > 0 || model.watchFailed {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .help(model.storageError ?? (model.limited ? "Content index limited. Narrow your search folders." : "Some paths could not be read or watched."))
+                    .help(model.storageError ?? (model.homeLimited ? "Some home folders could not be read or watched. Check Files and Folders permissions, then refresh." : model.limited ? "Content index limited. Narrow your search folders." : "Some paths could not be read or watched."))
             }
             Divider().frame(height: 18)
             Menu {
@@ -232,11 +234,11 @@ struct Explorer: View {
                 if let id { proxy.scrollTo(id) }
             }
             .overlay {
-                if model.rows.isEmpty && !model.matching && !model.indexing && !model.browsing {
+                if model.rows.isEmpty && !model.matching && !model.indexing && !model.browsing && !model.discovering {
                     VStack(spacing: 9) {
                         Image(systemName: "folder.badge.plus").font(.largeTitle)
-                        Text(model.searching ? (model.reading ? "Reading file contents…" : "No matches") : "No files here yet").font(.headline)
-                        Text(landing ? "Add a folder to search its files and see recent changes." : "Try another search or add a folder.")
+                        Text(model.browseErrors > 0 ? "Folder unavailable" : model.searching ? (model.reading ? "Reading file contents…" : "No matches") : "No files here yet").font(.headline)
+                        Text(model.browseErrors > 0 ? "Check access in System Settings under Privacy & Security, Files and Folders." : landing ? "Add a folder to search its files and see recent changes." : "Try another search or add a folder.")
                             .font(.callout).multilineTextAlignment(.center)
                     }.foregroundStyle(.white.opacity(0.9))
                 }
@@ -279,6 +281,11 @@ struct Explorer: View {
             }
             if let url = item.url {
                 Button("Open") { model.open(item) }
+                if item.kind == .folder {
+                    Button("Open in Finder") {
+                        if NSWorkspace.shared.open(url) { model.dismissLauncher?() }
+                    }
+                }
                 Button("Show in Finder") { model.reveal(url) }
             }
             Button(item.url == nil ? "Copy Text" : "Copy Path") { model.copy(item) }
