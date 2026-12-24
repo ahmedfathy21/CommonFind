@@ -9,7 +9,7 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.7.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.7.0/CommonFind-0.7.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.8.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.8.0/CommonFind-0.8.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
@@ -17,7 +17,11 @@ Requires macOS 14 or later. The universal app includes Apple silicon and Intel b
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
 3. Click **Add folder** to include your own files. Use **⌘Y** to preview a selected file.
 
-**New in 0.7.0** — Personalized ranking is on by default. CommonFind saves a score and last open time locally for indexed apps and files you open through it. [Pause learning or reset your scores](#personalized-ranking) in the sliders menu. The local database has no separate encryption. [Read about storage and clearing the index](#privacy-and-limitations).
+**New in 0.8.0** — The GNOME-inspired launcher brings a rounded search bar, a shortcut dock and dark translucent panels for recent files and results.
+
+### Customize your background
+
+CommonFind uses your Mac wallpaper when available and falls back to a dark gradient. Click the photo icon next to the settings gear and select **Choose background image…** to pin your own picture. CommonFind saves a local copy at `~/Library/Application Support/CommonFind/.appearance/background` so you can move the original. Choose **Use Mac wallpaper** to delete that copy and follow your desktop again.
 
 ## Build and run
 

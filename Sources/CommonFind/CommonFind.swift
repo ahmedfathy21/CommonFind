@@ -9,20 +9,34 @@ struct Explorer: View {
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private var landing: Bool { model.home && !model.searching }
-    private let plum = Color(red: 0.25, green: 0.12, blue: 0.35)
+    @StateObject private var wallpaper = Wallpaper()
+    private var overview: Bool { landing && !model.previewVisible }
+
+    private var backdrop: some View {
+        GeometryReader { area in
+            if let image = wallpaper.image {
+                Image(nsImage: image).resizable()
+                    .aspectRatio(contentMode: wallpaper.pinned ? .fit : .fill)
+                    .frame(width: area.size.width, height: area.size.height)
+                    .clipped()
+            } else {
+                LinearGradient(colors: [Color(white: 0.16), Color(white: 0.04)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }.allowsHitTesting(false)
+    }
 
     var body: some View {
-        ZStack {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                LinearGradient(colors: [plum.opacity(0.93), Color(red: 0.49, green: 0.17, blue: 0.39).opacity(0.92),
-                    Color(red: 0.81, green: 0.32, blue: 0.24).opacity(0.94)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                RadialGradient(colors: [.purple.opacity(0.32), .clear], center: .leading, startRadius: 0, endRadius: 430)
-            }.ignoresSafeArea()
+        VStack(spacing: 12) {
+            searchBar
+                .frame(maxWidth: overview ? 540 : .infinity)
+                .frame(maxHeight: overview ? .infinity : nil, alignment: .top)
+                .background {
+                    if overview && wallpaper.pinned {
+                        backdrop.padding(.top, 10).padding(.bottom, -12)
+                    }
+                }
             VStack(spacing: 0) {
-                searchBar
-                if landing && !model.previewVisible { shortcuts }
                 sectionTitle
                 GeometryReader { area in
                     HStack(spacing: 10) {
@@ -36,10 +50,23 @@ struct Explorer: View {
                         }
                     }
                 }
+                Divider()
                 footer
             }
-            .padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 18)
+            .frame(height: overview ? 210 : nil)
+            .background(panel)
+            if overview { shortcuts }
         }
+        .padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 14)
+        .background {
+            ZStack {
+                Color.black
+                if !overview || !wallpaper.pinned { backdrop }
+            }.ignoresSafeArea()
+        }
+        .alert("Background", isPresented: Binding(get: { wallpaper.error != nil }, set: { if !$0 { wallpaper.error = nil } })) {
+            Button("OK") { wallpaper.error = nil }
+        } message: { Text(wallpaper.error ?? "") }
         .preferredColorScheme(.dark)
         .alert("Recording search", isPresented: Binding(get: { model.speechError != nil }, set: { if !$0 { model.speechError = nil } })) {
             Button("OK") { model.speechError = nil }
@@ -53,8 +80,9 @@ struct Explorer: View {
         .alert("Personalized ranking", isPresented: Binding(get: { model.rankingError != nil }, set: { if !$0 { model.rankingError = nil } })) {
             Button("OK") { model.rankingError = nil }
         } message: { Text(model.rankingError ?? "") }
-        .onAppear { focused = true }
+        .onAppear { wallpaper.refresh(); focused = true }
         .onReceive(NotificationCenter.default.publisher(for: .focusSearch)) { _ in
+            wallpaper.refresh()
             focused = true
         }
         .onReceive(timer) { _ in
@@ -64,12 +92,17 @@ struct Explorer: View {
         }
     }
 
+    private var panel: some View {
+        RoundedRectangle(cornerRadius: 20).fill(Color(white: 0.105).opacity(0.9))
+            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.14)))
+    }
+
     private var searchBar: some View {
         HStack(spacing: 13) {
             Button { focused = true } label: { Image(systemName: "magnifyingglass").font(.title2.weight(.semibold)) }
                 .keyboardShortcut("f").accessibilityLabel("Focus search")
-            TextField("", text: $model.query, prompt: Text(model.searchContents ? "Search apps, files, or words inside them…" : "Search names and paths…").foregroundColor(plum.opacity(0.65)))
-                .foregroundStyle(plum).textFieldStyle(.plain).font(.system(size: 18)).focused($focused)
+            TextField("", text: $model.query, prompt: Text(model.searchContents ? "Search apps, files, or words inside them…" : "Search names and paths…").foregroundColor(Color.white.opacity(0.7)))
+                .foregroundStyle(.white).textFieldStyle(.plain).font(.system(size: 18)).focused($focused)
                 .onSubmit { model.activateSelection() }
                 .accessibilityLabel("Search CommonFind")
             if !model.query.isEmpty {
@@ -103,10 +136,11 @@ struct Explorer: View {
             } label: { Image(systemName: "slider.horizontal.3") }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Sources and search options")
         }
-        .buttonStyle(.plain).font(.system(size: 16, weight: .medium)).foregroundStyle(plum)
-        .environment(\.colorScheme, .light).tint(plum)
-        .padding(.horizontal, 19).frame(height: 58)
-        .background(Color.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 19))
+        .buttonStyle(.plain).font(.system(size: 16, weight: .medium)).foregroundStyle(.white)
+        .padding(.horizontal, 19).frame(height: 50)
+        .background(Color(white: 0.13).opacity(0.96), in: Capsule())
+        .overlay(Capsule().strokeBorder(.white.opacity(focused ? 0.48 : 0.18), lineWidth: 1.5))
+        .clipShape(Capsule())
         .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
     }
 
@@ -124,14 +158,14 @@ struct Explorer: View {
                     if i == 0 { model.visit(nil) }
                     else { model.open(Entry(url: items[i].1, kind: .app)) }
                 } label: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 2) {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: items[i].1.path))
-                            .resizable().frame(width: 60, height: 60).shadow(color: .black.opacity(0.2), radius: 4, y: 3)
-                        Text(items[i].0).font(.system(size: 13, weight: .medium))
+                            .resizable().frame(width: 42, height: 42).shadow(color: .black.opacity(0.2), radius: 4, y: 3)
+                        Text(items[i].0).font(.system(size: 11, weight: .medium))
                     }.frame(maxWidth: .infinity).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-        }.padding(.vertical, 21).foregroundStyle(.white)
+        }.padding(9).frame(maxWidth: 440).foregroundStyle(.white).background(panel)
     }
 
     private var sectionTitle: some View {
@@ -153,7 +187,7 @@ struct Explorer: View {
                 Text(model.searching && model.rows.count == 200 ? "Top 200" : "\(model.rows.count) items")
             }
         }.foregroundStyle(.white).buttonStyle(.plain)
-            .padding(.horizontal, 9).padding(.top, landing && !model.previewVisible ? 2 : 19).padding(.bottom, 6)
+            .padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 6)
     }
 
     private var footer: some View {
@@ -172,14 +206,17 @@ struct Explorer: View {
                     .help(model.storageError ?? (model.limited ? "Content index limited. Narrow your search folders." : "Some paths could not be read or watched."))
             }
             Divider().frame(height: 18)
+            Menu {
+                Button("Choose background image…") { wallpaper.choose(); focused = true }
+                Button("Use Mac wallpaper") { wallpaper.useDesktop(); focused = true }
+                    .disabled(!wallpaper.pinned)
+            } label: { Image(systemName: "photo") }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .help("Change background").accessibilityLabel("Change background")
             SettingsLink { Image(systemName: "gearshape") }.help("CommonFind settings · " + shortcut.label)
         }
         .foregroundStyle(.white).buttonStyle(.plain)
         .padding(.horizontal, 18).frame(height: 46)
-        .background(LinearGradient(colors: [.purple.opacity(0.8), .pink.opacity(0.5), .orange.opacity(0.48)],
-            startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.2)))
-        .padding(.top, 10)
     }
 
     var results: some View {
