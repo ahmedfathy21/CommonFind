@@ -18,7 +18,7 @@ Keep changes focused. Describe the problem, expected behavior, macOS and Swift v
 
 Run `./scripts/test-keyboard.sh` in an active macOS desktop session. The test brings a launcher window forward and routes AppKit key events to it using temporary files. Leave the window focused while it runs. Use `--snapshot` to capture the scrolled selection in `.build/keyboard.png`.
 
-Use `./scripts/test-keyboard.sh --open` to also launch Visual Studio Code, open a temporary text file with its default handler and reveal Visual Studio Code in Finder. These checks require VS Code in Applications and run as separate sessions because each launch transfers foreground control.
+Use `./scripts/test-keyboard.sh --open` to also launch Visual Studio Code, open a temporary text file with its default handler, reveal Visual Studio Code in Finder, and open temporary folders with Return and keypad Enter. Use `--folder` or `--folder-keypad` for either folder check alone. Only the full suite requires VS Code in Applications. Launch checks run in separate sessions because each launch transfers foreground control.
 
 ## Measuring search performance
 

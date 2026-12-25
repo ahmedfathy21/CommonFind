@@ -23,10 +23,10 @@ struct Keyboard {
         print("PASS", label)
     }
 
-    static func key(_ code: Int, _ string: String, command: Bool = false) {
+    static func key(_ code: Int, _ string: String, modifiers: NSEvent.ModifierFlags = []) {
         if !(NSApp.keyWindow is LauncherWindow) { expect("launcher active") { NSApp.keyWindow is LauncherWindow } }
         let window = NSApp.keyWindow as! LauncherWindow
-        var flags: NSEvent.ModifierFlags = command ? .command : []
+        var flags = modifiers
         if [kVK_UpArrow, kVK_DownArrow].contains(code) { flags.formUnion([.numericPad, .function]) }
         let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
@@ -68,6 +68,12 @@ struct Keyboard {
             try fm.createDirectory(at: skipped, withIntermediateDirectories: true)
             try Data().write(to: skipped.appendingPathComponent("CFOmitted.txt"))
         }
+        let keypad = CommandLine.arguments.contains("--folder-keypad")
+        if keypad {
+            for name in ["CFKeyFolder A", "CFKeyFolder B"] {
+                try fm.createDirectory(at: docs.appendingPathComponent(name), withIntermediateDirectories: true)
+            }
+        }
         let model = Model(homeURL: home)
         let delegate = AppDelegate(model: model)
         let work = root.appendingPathComponent("CFChosenFolder", isDirectory: true)
@@ -83,9 +89,31 @@ struct Keyboard {
         delegate.showSearch()
         expect("search field has focus") { NSApp.keyWindow?.firstResponder is NSTextView && !model.indexing }
         expect("Documents available without adding folders") { model.selected?.id == docs.path }
+        if keypad {
+            let launcher = NSApp.keyWindow!
+            expect("folder catalog ready") { !model.discovering }
+            type("CFKeyFolder")
+            key(kVK_DownArrow, "\u{F701}")
+            expect("arrow selects second folder") { model.selected?.name == "CFKeyFolder B" }
+            key(kVK_ANSI_KeypadEnter, "\u{3}")
+            expect("keypad Enter opens Finder and dismisses launcher") {
+                !launcher.isVisible && model.location == nil &&
+                    NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
+            }
+            return
+        }
         type("Documents")
-        key(kVK_Return, "\r")
-        expect("Return browses Documents") { model.location?.path == docs.path && model.rows.contains { $0.id == project.path } }
+        if CommandLine.arguments.contains("--folder") {
+            let launcher = NSApp.keyWindow!
+            key(kVK_Return, "\r")
+            expect("immediate Return opens Documents in Finder and dismisses launcher") {
+                !launcher.isVisible && model.location == nil &&
+                    NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
+            }
+            return
+        }
+        key(kVK_Return, "\r", modifiers: .option)
+        expect("Option-Return browses Documents inside CommonFind") { model.location?.path == docs.path && model.rows.contains { $0.id == project.path } }
         type("CFLocalProject")
         expect("nested folder searchable") { model.selected?.id == project.path && !model.discovering }
         let note = project.appendingPathComponent("CFNewNote.txt")
@@ -137,8 +165,8 @@ struct Keyboard {
         key(kVK_Return, "\r")
         expect("no result stays open") { NSApp.keyWindow is LauncherWindow }
         type("CFTestFolder")
-        key(kVK_ANSI_KeypadEnter, "\u{3}")
-        expect("fast keypad Enter browses folder") { model.location?.lastPathComponent == "CFTestFolder" }
+        key(kVK_ANSI_KeypadEnter, "\u{3}", modifiers: .option)
+        expect("fast Option-keypad Enter browses folder") { model.location?.lastPathComponent == "CFTestFolder" }
         type("CFKeyFixture")
         key(kVK_DownArrow, "\u{F701}")
         expect("arrow during search") { model.selected?.name == "CFKeyFixture 2.txt" }
@@ -207,7 +235,7 @@ struct Keyboard {
             type("VS Code")
             expect("VS Code highlighted") { model.selected?.name == "Visual Studio Code" }
             let revealWindow = NSApp.keyWindow!
-            key(kVK_Return, "\r", command: true)
+            key(kVK_Return, "\r", modifiers: .command)
             expect("Command-Return reveals in Finder") {
                 !revealWindow.isVisible && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
             }

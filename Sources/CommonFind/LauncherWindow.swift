@@ -14,8 +14,14 @@ final class LauncherWindow: NSWindow {
             guard flags.isEmpty else { return false }
             model.move(Int(event.keyCode) == kVK_UpArrow ? -1 : 1)
         case kVK_Return, kVK_ANSI_KeypadEnter:
-            guard flags.isEmpty || flags == .command else { return false }
-            if !event.isARepeat { model.activateSelection(reveal: flags == .command) }
+            let action: Model.SelectionAction
+            switch flags {
+            case []: action = .open
+            case .command: action = .reveal
+            case .option: action = .browse
+            default: return false
+            }
+            if !event.isARepeat { model.activateSelection(action) }
         case kVK_Escape:
             guard flags.isEmpty else { return false }
             if event.isARepeat { return true }

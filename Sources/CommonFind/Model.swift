@@ -10,7 +10,8 @@ final class Model: ObservableObject {
     @Published var query = "" { didSet { if oldValue != query { update() } } }
     @Published private(set) var matching = false
     private var pendingMoves: [Int] = []
-    private var pendingReveal: Bool?
+    enum SelectionAction { case open, browse, reveal }
+    private var pendingAction: SelectionAction?
     var dismissLauncher: (() -> Void)?
     private var opening = false
     @Published var previewVisible = false
@@ -341,7 +342,7 @@ final class Model: ObservableObject {
         searchTask?.cancel()
         if !preserve {
             pendingMoves.removeAll()
-            pendingReveal = nil
+            pendingAction = nil
         }
         matching = searching
         if !searching {
@@ -377,11 +378,11 @@ final class Model: ObservableObject {
             matching = false
             show(hits, preserve: preserve)
             let moves = pendingMoves
-            let action = pendingReveal
+            let action = pendingAction
             pendingMoves.removeAll()
-            pendingReveal = nil
+            pendingAction = nil
             for offset in moves { move(offset) }
-            if let action { activateSelection(reveal: action) }
+            if let action { activateSelection(action) }
         }
     }
 
@@ -422,7 +423,7 @@ final class Model: ObservableObject {
 
     func move(_ offset: Int) {
         if matching && rows.isEmpty {
-            if pendingReveal == nil && pendingMoves.count < 200 { pendingMoves.append(offset) }
+            if pendingAction == nil && pendingMoves.count < 200 { pendingMoves.append(offset) }
             return
         }
         guard !rows.isEmpty else { return }
@@ -430,18 +431,20 @@ final class Model: ObservableObject {
         selection = rows[max(0, min(rows.count - 1, current + offset))].id
     }
 
-    func activateSelection(reveal: Bool = false) {
+    func activateSelection(_ action: SelectionAction = .open) {
         // A fresh query clears the old rows. Keep fast Return/arrow presses
         // until its results arrive, discarding them if the query changes.
         if matching && rows.isEmpty {
-            pendingReveal = reveal
+            pendingAction = action
             return
         }
         guard let selected else { return }
-        if reveal {
-            if let url = selected.url { self.reveal(url) }
-        } else {
-            open(selected)
+        switch action {
+        case .open: open(selected)
+        case .browse:
+            if selected.kind == .folder, let url = selected.url { visit(url) }
+        case .reveal:
+            if let url = selected.url { reveal(url) }
         }
     }
 
@@ -453,10 +456,9 @@ final class Model: ObservableObject {
     func open(_ item: Entry) {
         guard !opening else { return }
         guard let url = item.url else { copy(item); return }
-        if item.kind == .folder { visit(url); return }
         opening = true
         let dismiss = dismissLauncher
-        let learn = personalized
+        let learn = personalized && item.kind != .folder
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
         let completion: @Sendable (NSRunningApplication?, Error?) -> Void = { [weak self] app, error in
@@ -476,6 +478,9 @@ final class Model: ObservableObject {
         }
         if item.kind == .app {
             NSWorkspace.shared.openApplication(at: url, configuration: configuration, completionHandler: completion)
+        } else if item.kind == .folder,
+                  let finder = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.finder") {
+            NSWorkspace.shared.open([url], withApplicationAt: finder, configuration: configuration, completionHandler: completion)
         } else {
             NSWorkspace.shared.open(url, configuration: configuration, completionHandler: completion)
         }

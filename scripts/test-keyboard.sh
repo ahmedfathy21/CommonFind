@@ -17,4 +17,8 @@ if [[ "${1:-}" == "--open" ]]; then
     .build/KeyboardTests --file
     sleep 2
     .build/KeyboardTests --finder
+    sleep 2
+    .build/KeyboardTests --folder
+    sleep 2
+    .build/KeyboardTests --folder-keypad
 fi

@@ -280,11 +280,9 @@ struct Explorer: View {
                 focused = true
             }
             if let url = item.url {
-                Button("Open") { model.open(item) }
+                Button(item.kind == .folder ? "Open in Finder" : "Open") { model.open(item) }
                 if item.kind == .folder {
-                    Button("Open in Finder") {
-                        if NSWorkspace.shared.open(url) { model.dismissLauncher?() }
-                    }
+                    Button("Browse in CommonFind") { model.visit(url); focused = true }
                 }
                 Button("Show in Finder") { model.reveal(url) }
             }

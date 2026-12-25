@@ -9,15 +9,15 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.10.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.10.0/CommonFind-0.10.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.10.1 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.10.1/CommonFind-0.10.1-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
 1. If upgrading, quit CommonFind from the menu bar. Unzip the download and move CommonFind.app to Applications, replacing the previous version.
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
-3. Type **Documents** and press Return to browse it, or click **Files** to browse your home folder. Use **⌘Y** to preview a selected file.
+3. Type **Documents** and press Return to open it in Finder, or click **Files** to browse your home folder. Use **⌘Y** to preview a selected file.
 
-**New in 0.10.0** — Faster filename, path and fuzzy matching for large catalogs. On a local benchmark with 250,000 synthetic filenames, median in-memory matching time fell from 561 ms to 12 ms across eight queries. These measurements exclude indexing, database queries, typing delay and rendering. [Run the benchmarks](CONTRIBUTING.md#measuring-search-performance).
+**New in 0.10.1** — Press Return or keypad Enter to open the selected folder directly in Finder. Double-clicking does the same. Use ⌥Return to browse inside CommonFind or ⌘Return to reveal the folder in its parent directory.
 
 ### Customize your background
 
@@ -91,7 +91,7 @@ The first result is selected automatically. Use ↑ and ↓ while typing to move
 
 1. CommonFind automatically searches apps and visible file and folder names under your home folder. Standard folders such as Documents, Downloads and Desktop are available while the background scan runs. Choose **Add folder** for other locations, including external drives, or to search inside supported files.
 2. Type a query anywhere in the search field. For example, `cafe report` finds a file called Report.pdf inside a folder named Café. Standard ranking puts exact names first, followed by prefixes, initials, substrings, and path matches. Results are capped at 200 while searching.
-3. Double-click a folder to browse it. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
+3. Double-click a folder to open it in Finder. To browse inside CommonFind, press ⌥Return or right-click and choose **Browse in CommonFind**. Typing searches across all indexed locations again. Clear the field to return to browsing. Right-click a result to copy its path or reveal it in Finder.
 4. Open the sliders menu beside the search box, select the folder and choose **Remove from search**. This leaves files untouched. Names covered by Home or another selected folder stay searchable. Turn off **Search names in Home** in the sliders menu to clear the automatic index.
 
 | Shortcut | Action |
@@ -101,7 +101,8 @@ The first result is selected automatically. Use ↑ and ↓ while typing to move
 | ⌘F | Focus search |
 | ⌘O | Add a folder |
 | ↑ / ↓ | Move selection while searching |
-| Return / keypad Enter | Open the highlighted app or file and dismiss the launcher, browse a folder or copy clipboard text |
+| Return / keypad Enter | Open the selected folder in Finder, launch an app or file, or copy clipboard text |
+| ⌥Return | Browse the selected folder inside CommonFind |
 | ⌘Return | Reveal the highlighted item in Finder |
 | ⌘Y | Toggle the preview pane |
 | Escape | Hide preview, then clear search, then close the window |
