@@ -19,3 +19,16 @@ Keep changes focused. Describe the problem, expected behavior, macOS and Swift v
 Run `./scripts/test-keyboard.sh` in an active macOS desktop session. The test brings a launcher window forward and routes AppKit key events to it using temporary files. Leave the window focused while it runs. Use `--snapshot` to capture the scrolled selection in `.build/keyboard.png`.
 
 Use `./scripts/test-keyboard.sh --open` to also launch Visual Studio Code, open a temporary text file with its default handler and reveal Visual Studio Code in Finder. These checks require VS Code in Applications and run as separate sessions because each launch transfers foreground control.
+
+## Measuring search performance
+
+Run both commands on the same Mac in release mode with other heavy workloads paused.
+
+```sh
+swift run -c release SearchBenchmarks
+swift run -c release SearchBenchmarks --mixed
+```
+
+The first command measures eight queries against deterministic collections of 10,000, 100,000 and 250,000 synthetic filenames. The mixed workload adds multiple scripts and extensions, path fragments, 200 simulated content hits and 200 usage weights. Each result reports the median of three calls to `Search.matches` and checks that ordered IDs stay consistent. The timer covers in-memory matching and ranking only. Catalog construction, SQLite queries, typing delay and rendering are outside the measurement. Record the query, size, build and hardware when reporting regressions.
+
+The matcher still visits each entry. Precomputed character masks and path fingerprints can reject impossible candidates cheaply. A possible match must pass the full comparison before being returned. When changing these filters, test for missed hits as well as changes in ordering, including Unicode, one-edit typos, abbreviations, captions and late favorites.

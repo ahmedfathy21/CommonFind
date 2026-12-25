@@ -9,7 +9,7 @@ CommonFind is a local macOS launcher. Search applications, folders, filenames, w
 
 ## Download
 
-[Download CommonFind v0.9.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.9.0/CommonFind-0.9.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
+[Download CommonFind v0.10.0 for macOS](https://github.com/ahmedfathy21/CommonFind/releases/download/v0.10.0/CommonFind-0.10.0-macOS-universal.zip) · [Release notes and checksum](https://github.com/ahmedfathy21/CommonFind/releases/latest) · [Report an issue](https://github.com/ahmedfathy21/CommonFind/issues/new)
 
 Requires macOS 14 or later. The universal app includes Apple silicon and Intel builds. This release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also build it locally from the source below.
 
@@ -17,7 +17,7 @@ Requires macOS 14 or later. The universal app includes Apple silicon and Intel b
 2. Launch CommonFind and press **Control–Option–Space**. Look for the circled magnifying glass in the menu bar.
 3. Type **Documents** and press Return to browse it, or click **Files** to browse your home folder. Use **⌘Y** to preview a selected file.
 
-**New in 0.9.0** — CommonFind now searches visible file and folder names in your home folder automatically. Start typing while the first scan runs. The local index stays up to date as files change and is reused after restart. Only folders you add explicitly are searched for file contents. [See scope and privacy settings](#privacy-and-limitations).
+**New in 0.10.0** — Faster filename, path and fuzzy matching for large catalogs. On a local benchmark with 250,000 synthetic filenames, median in-memory matching time fell from 561 ms to 12 ms across eight queries. These measurements exclude indexing, database queries, typing delay and rendering. [Run the benchmarks](CONTRIBUTING.md#measuring-search-performance).
 
 ### Customize your background
 

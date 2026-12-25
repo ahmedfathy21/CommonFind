@@ -63,6 +63,32 @@ import SearchCore
         print("Passed fuzzy ranking, abbreviations, typos and literal exclusions.")
     }
 
+    func testFastMatching() {
+        func file(_ name: String) -> Entry {
+            Entry(url: URL(fileURLWithPath: "/Archive/" + name, isDirectory: false), kind: .file)
+        }
+        let mixed = file("東京 Report.pdf")
+        let arabic = file("ملف العمل.txt")
+        let entries = [mixed, arabic, file("Résumé.mp4")]
+        for query in ["東京", "reprot", "report", "東京 repot", "archive/東京"] {
+            checkEqual(Search.matches(query, in: entries).first?.id, mixed.id)
+        }
+        checkEqual(Search.matches("العمل", in: entries).first?.id, arabic.id)
+        checkEqual(Search.matches("report", in: entries, clipboard: "report"),
+                   Search.matches("report", in: [Entry(clipboard: "report")] + entries))
+        var content = ["/Archive/Résumé.txt": "text", "/Archive/Résumé.srt": "srt",
+                       "/Archive/Résumé.vtt": "vtt", "/Other/Résumé.vtt": "other"]
+        let clip = entries[2]
+        checkEqual(Search.matches("absent", in: entries, content: content).first?.excerpt, "Transcript · vtt")
+        content[clip.id] = "direct"
+        checkEqual(Search.matches("absent", in: entries, content: content).first?.excerpt, "direct")
+        let overflow = (0..<1000).map { file("Project \($0).txt") }
+        let favorite = overflow.last!
+        checkEqual(Search.matches("project", in: overflow, limit: 1, usage: [favorite.id: 4]), [favorite])
+        checkEqual(Search.matches("zzmissing", in: overflow, content: [favorite.id: "body"]).map(\.id), [favorite.id])
+        print("Passed mixed scripts, clipboard, sidecar priority and late catalog hits.")
+    }
+
     func testScan() throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -126,6 +152,7 @@ extension SearchTests {
         tests.testNestedPaths()
         tests.testInitials()
         tests.testFuzzy()
+        tests.testFastMatching()
         try tests.testScan()
         try await testLiveUpdates()
         try await testContents()

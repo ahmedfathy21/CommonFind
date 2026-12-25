@@ -39,29 +39,64 @@ struct Abbreviations: Hashable, Sendable {
 }
 
 struct Term {
-    let text: String
+    let literal: Literal
+    var text: String { literal.text }
+    let allowsEdit: Bool
+    // A path fragment can straddle the final slash. Split once per query
+    // rather than allocating a full path string per candidate.
+    struct PathFragment {
+        let parent: Literal
+        let name: Literal
+    }
+    let fragment: PathFragment?
     private let letters: [Character]
 
     init(_ text: Substring) {
-        self.text = String(text)
+        literal = Literal(String(text))
+        if let slash = text.lastIndex(of: "/") {
+            fragment = PathFragment(parent: Literal(String(text[..<slash])),
+                                    name: Literal(String(text[text.index(after: slash)...])))
+        } else { fragment = nil }
+        allowsEdit = (4...48).contains(text.count) && fragment == nil
         // Paths stay literal. Bound work for pasted text and short queries.
-        letters = (3...48).contains(text.count) && !text.contains("/") ? Array(text) : []
+        letters = (3...48).contains(text.count) && fragment == nil ? Array(text) : []
     }
 
-    func fuzzyRank(in name: String) -> Int? {
+    // For an ASCII query every non-ASCII Character is a mismatch. Keep
+    // exactly one marker per grapheme, preserving word boundaries and gaps.
+    static func project(_ name: String) -> [UInt8] {
+        name.map { $0.asciiValue ?? ($0.isLetter || $0.isNumber ? 128 : 129) }
+    }
+
+    func fuzzyRank(in name: String, projection: [UInt8]?) -> Int? {
         guard !letters.isEmpty else { return nil }
-        let chars = Array(name)
+        if literal.key.ascii {
+            func match(_ bytes: UnsafeBufferPointer<UInt8>) -> Int? {
+                rank(bytes, letters: literal.bytes) { b in
+                    b == 128 || (97...122).contains(b) || (65...90).contains(b) || (48...57).contains(b)
+                }
+            }
+            if let projection { return projection.withUnsafeBufferPointer(match) }
+            if let result = name.utf8.withContiguousStorageIfAvailable(match) { return result }
+        }
+        return Array(name).withUnsafeBufferPointer { chars in
+            rank(chars, letters: letters) { $0.isLetter || $0.isNumber }
+        }
+    }
+
+    private func rank<T: Equatable>(_ chars: UnsafeBufferPointer<T>, letters: [T],
+                                    alphanumeric: (T) -> Bool) -> Int? {
         let n = letters.count
         guard chars.count >= n - 1 else { return nil }
         var best: Int?
         var initialCount = 0
         for start in chars.indices {
-            let boundary = start == 0 || !(chars[start - 1].isLetter || chars[start - 1].isNumber)
+            let boundary = start == 0 || !alphanumeric(chars[start - 1])
             if boundary && chars[start] == letters[initialCount] {
                 initialCount += 1
                 if initialCount == n { return min(best ?? 6, 6) }
             }
-            if boundary && n >= 4 && oneEditPrefix(chars[start...]) {
+            if boundary && n >= 4 && oneEditPrefix(chars[start...], letters: letters) {
                 return 5
             }
             // Prefer compact abbreviations to scattered letters.
@@ -82,7 +117,7 @@ struct Term {
 
     // At the first mismatch, at most one insertion, deletion, substitution
     // or adjacent swap is allowed. The rest of the prefix must match.
-    private func oneEditPrefix(_ candidate: ArraySlice<Character>) -> Bool {
+    private func oneEditPrefix<T: Equatable>(_ candidate: Slice<UnsafeBufferPointer<T>>, letters: [T]) -> Bool {
         guard candidate.count >= letters.count - 1 else { return false }
         var i = 0
         let base = candidate.startIndex

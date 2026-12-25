@@ -6,6 +6,7 @@ let package = Package(
     targets: [
         .target(name: "SearchCore"),
         .executableTarget(name: "CommonFind", dependencies: ["SearchCore"]),
+        .executableTarget(name: "SearchBenchmarks", dependencies: ["SearchCore"], path: "Benchmarks"),
         .executableTarget(name: "SearchCoreTests", dependencies: ["SearchCore"], path: "Tests/SearchCoreTests")
     ]
 )

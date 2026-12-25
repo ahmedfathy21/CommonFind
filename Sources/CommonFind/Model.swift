@@ -114,10 +114,17 @@ final class Model: ObservableObject {
             folders.append(homeURL)
         }
         places = (folders + roots.map(ContentIndex.physical)).filter { seen.insert($0.path).inserted }.map { Entry(url: $0, kind: .folder) }
-        index = places
-        index += explicit.filter { seen.insert($0.id).inserted }
-        index += discovered.filter { seen.insert($0.id).inserted }
-        count = index.count
+        // Home paths are unique within their catalog. Deduplicate only
+        // against places and explicit roots, without a full Home path set.
+        var merged = places
+        merged.reserveCapacity(places.count + explicit.count + discovered.count)
+        for item in explicit where !seen.contains(item.id) {
+            merged.append(item)
+            if !discovered.isEmpty { seen.insert(item.id) }
+        }
+        for item in discovered where !seen.contains(item.id) { merged.append(item) }
+        index = merged
+        count = merged.count
     }
 
     func toggleSpeech() {
@@ -347,10 +354,7 @@ final class Model: ObservableObject {
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(15))
             guard !Task.isCancelled else { return }
-            var extra: [Entry] = []
-            if clipboard, let value = NSPasteboard.general.string(forType: .string), !value.isEmpty {
-                extra = [Entry(clipboard: value)]
-            }
+            let clipboardText = clipboard ? NSPasteboard.general.string(forType: .string) : nil
             let content = searchContents ? await fullText.hits(text) : [:]
             guard !Task.isCancelled else { return }
             var usage = [String: Double]()
@@ -365,9 +369,8 @@ final class Model: ObservableObject {
             }
             guard !Task.isCancelled else { return }
             let weights = usage
-            let candidates = extra
             let worker = Task.detached(priority: .userInitiated) {
-                Search.matches(text, in: candidates.isEmpty ? snapshot : candidates + snapshot, content: content, usage: weights)
+                Search.matches(text, in: snapshot, content: content, usage: weights, clipboard: clipboardText)
             }
             let hits = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
             guard !Task.isCancelled, text == query else { return }
